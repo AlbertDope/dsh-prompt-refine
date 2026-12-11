@@ -12,7 +12,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import { installClientSettingsSource } from '../src/client/settings-source'
-import { PROMPT_ENHANCE_ROW_IDS } from '../src/shared/protocol'
+import { PROMPT_REFINE_ROW_IDS } from '../src/shared/protocol'
 
 /** Build a browser context that mounts exactly the services it is given. */
 function contextWith(services: Record<string, unknown>): { ctx: ClientContext; disposers: (() => void)[] } {
@@ -67,14 +67,14 @@ function fakeForm(initial: unknown): {
   }
 }
 
-const options = (onSection: (section: unknown) => void) => ({ rowIds: PROMPT_ENHANCE_ROW_IDS, onSection })
+const options = (onSection: (section: unknown) => void) => ({ rowIds: PROMPT_REFINE_ROW_IDS, onSection })
 
 describe('installClientSettingsSource: configForms (dsh 0.2.x)', () => {
   it('adopts the served section and follows later changes', () => {
     const fake = fakeForm({ enabled: false, maxInputChars: 5000, shortcut: 'ctrl+alt+p', streaming: false })
     const forms = {
       get: (): unknown => fake.form,
-      describe: (): unknown => ({ getSnapshot: () => ({ view: { namespaces: [{ ns: 'prompt-enhance' }] } }) }),
+      describe: (): unknown => ({ getSnapshot: () => ({ view: { namespaces: [{ ns: 'prompt-refine' }] } }) }),
     }
     const { ctx } = contextWith({ configForms: forms })
     const onSection = vi.fn()
@@ -94,11 +94,11 @@ describe('installClientSettingsSource: configForms (dsh 0.2.x)', () => {
         seen.push(id)
         return fake.form
       },
-      describe: (): unknown => ({ getSnapshot: () => ({ view: { namespaces: [{ ns: 'web-ui-prompt-enhance' }] } }) }),
+      describe: (): unknown => ({ getSnapshot: () => ({ view: { namespaces: [{ ns: 'web-ui-prompt-refine' }] } }) }),
     }
     const { ctx } = contextWith({ configForms: forms })
     installClientSettingsSource(ctx, options(vi.fn()))
-    expect(seen).toEqual(['web-ui-prompt-enhance'])
+    expect(seen).toEqual(['web-ui-prompt-refine'])
   })
 
   it('ignores an unavailable namespace instead of blanking the mirror', () => {
@@ -135,7 +135,7 @@ describe('installClientSettingsSource: configForms (dsh 0.2.x)', () => {
     const forms = {
       get: (id: string): unknown => {
         seen.push(id)
-        return id === 'web-ui-prompt-enhance' ? renamed.form : early.form
+        return id === 'web-ui-prompt-refine' ? renamed.form : early.form
       },
       describe: (): unknown => ({
         getSnapshot: () => ({ view: { namespaces } }),
@@ -148,12 +148,12 @@ describe('installClientSettingsSource: configForms (dsh 0.2.x)', () => {
     const { ctx } = contextWith({ configForms: forms })
     const onSection = vi.fn()
     installClientSettingsSource(ctx, options(onSection))
-    expect(seen).toEqual(['prompt-enhance'])
+    expect(seen).toEqual(['prompt-refine'])
     expect(onSection).not.toHaveBeenCalled()
 
-    namespaces = [{ ns: 'web-ui-prompt-enhance' }]
+    namespaces = [{ ns: 'web-ui-prompt-refine' }]
     for (const listener of [...listeners]) listener()
-    expect(seen).toEqual(['prompt-enhance', 'web-ui-prompt-enhance'])
+    expect(seen).toEqual(['prompt-refine', 'web-ui-prompt-refine'])
     expect(onSection).toHaveBeenCalledWith({ enabled: false, maxInputChars: 777 })
     // The new form keeps being followed after the rebind.
     renamed.publish({ enabled: true, maxInputChars: 1 })
@@ -171,7 +171,7 @@ describe('installClientSettingsSource: configForms (dsh 0.2.x)', () => {
     const forms = {
       get: (): unknown => (ready ? fake.form : undefined),
       describe: (): unknown => ({
-        getSnapshot: () => ({ view: { namespaces: [{ ns: 'prompt-enhance' }] } }),
+        getSnapshot: () => ({ view: { namespaces: [{ ns: 'prompt-refine' }] } }),
         subscribe: (listener: () => void): (() => void) => {
           listeners.push(listener)
           return () => {}
@@ -198,7 +198,7 @@ describe('installClientSettingsSource: configForms (dsh 0.2.x)', () => {
         return fake.form
       },
       describe: (): unknown => ({
-        getSnapshot: () => ({ view: { namespaces: [{ ns: 'prompt-enhance' }] } }),
+        getSnapshot: () => ({ view: { namespaces: [{ ns: 'prompt-refine' }] } }),
         subscribe: (listener: () => void): (() => void) => {
           listeners.push(listener)
           return () => {}
@@ -209,7 +209,7 @@ describe('installClientSettingsSource: configForms (dsh 0.2.x)', () => {
     installClientSettingsSource(ctx, options(vi.fn()))
     for (const listener of [...listeners]) listener()
     for (const listener of [...listeners]) listener()
-    expect(seen).toEqual(['prompt-enhance'])
+    expect(seen).toEqual(['prompt-refine'])
     expect(fake.listeners).toHaveLength(1)
   })
 })

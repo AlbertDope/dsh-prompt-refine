@@ -6,8 +6,8 @@ const keydown = (fields: Partial<KeyboardEvent> & { key: string; code?: string }
 
 describe('parseShortcut', () => {
   it('parses the default combo with case and space freedom', () => {
-    expect(parseShortcut('Ctrl + Alt + E')).toEqual({ ctrl: true, alt: true, shift: false, meta: false, key: 'e', code: 'KeyE' })
-    expect(parseShortcut('ctrl+alt+e')).toEqual({ ctrl: true, alt: true, shift: false, meta: false, key: 'e', code: 'KeyE' })
+    expect(parseShortcut('Ctrl + Alt + R')).toEqual({ ctrl: true, alt: true, shift: false, meta: false, key: 'r', code: 'KeyR' })
+    expect(parseShortcut('ctrl+alt+r')).toEqual({ ctrl: true, alt: true, shift: false, meta: false, key: 'r', code: 'KeyR' })
   })
 
   it('recognizes modifier aliases', () => {
@@ -42,17 +42,17 @@ describe('parseShortcut', () => {
     expect(parseShortcut('ctrl')).toBeNull()
     expect(parseShortcut('e+ctrl')).toBeNull()
     expect(parseShortcut('ctrl+alt+!')).toBeNull()
-    expect(parseShortcut('ctrl+alt+e+extra')).toBeNull()
+    expect(parseShortcut('ctrl+alt+r+extra')).toBeNull()
     expect(parseShortcut(undefined)).toBeNull()
   })
 })
 
 describe('matchesShortcut', () => {
-  const combo = parseShortcut('ctrl+alt+e')
+  const combo = parseShortcut('ctrl+alt+r')
 
   it('matches the exact combo', () => {
-    expect(matchesShortcut(keydown({ key: 'e', code: 'KeyE', ctrlKey: true, altKey: true }), combo)).toBe(true)
-    expect(matchesShortcut(keydown({ key: 'E', code: 'KeyE', ctrlKey: true, altKey: true }), combo)).toBe(true)
+    expect(matchesShortcut(keydown({ key: 'r', code: 'KeyR', ctrlKey: true, altKey: true }), combo)).toBe(true)
+    expect(matchesShortcut(keydown({ key: 'R', code: 'KeyR', ctrlKey: true, altKey: true }), combo)).toBe(true)
   })
 
   it('matches ctrl+shift+digit via event.code even though the browser reports the shifted character', () => {
@@ -69,7 +69,7 @@ describe('matchesShortcut', () => {
   it('rejects missing or extra modifiers and wrong keys', () => {
     expect(matchesShortcut(keydown({ key: 'e', code: 'KeyE', ctrlKey: true }), combo)).toBe(false)
     expect(matchesShortcut(keydown({ key: 'e', code: 'KeyE', ctrlKey: true, altKey: true, shiftKey: true }), combo)).toBe(false)
-    expect(matchesShortcut(keydown({ key: 'r', code: 'KeyR', ctrlKey: true, altKey: true }), combo)).toBe(false)
+    expect(matchesShortcut(keydown({ key: 'q', code: 'KeyQ', ctrlKey: true, altKey: true }), combo)).toBe(false)
   })
 
   it('never matches a null combo (disabled)', () => {

@@ -3,19 +3,19 @@
  * enhanced result, with 回填 / 复制 / 取消 in the result phase, a cancellable
  * spinner in the loading phase, and a retryable error message otherwise.
  * Rendered through a portal into document.body by the button component.
- * @module dsh-prompt-enhance/client/ResultPanel
+ * @module dsh-prompt-refine/client/ResultPanel
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { EnhanceError } from '../shared/protocol'
-import type { PromptEnhanceKey } from './locales'
+import type { PromptRefineKey } from './locales'
 import type { PanelState } from './ui-state'
 
 /** Props of the preview panel. */
 export interface ResultPanelProps {
   state: PanelState
-  t: TranslateNS<'prompt-enhance'>
+  t: TranslateNS<'prompt-refine'>
   /** Fill the enhanced text back into the composer (the button owns setDraft). */
   onApply: () => void
   /** Close without touching the composer (also aborts an in-flight call). */
@@ -38,10 +38,10 @@ const retryable = (code: string | undefined): boolean => code === 'upstream' || 
  * (`invalid-credential`, `rate-limit`, `context-window`, `tool-call`,
  * `max-tokens` — five of the eight) and always fell back to the generic
  * `error.upstream` copy. Spelling the mapping out keeps the two vocabularies
- * in one place: every entry is a literal key checked by `PromptEnhanceKey`,
+ * in one place: every entry is a literal key checked by `PromptRefineKey`,
  * and `tests/locales.test.ts` asserts each one exists in every dictionary.
  */
-export const UPSTREAM_ERROR_KEYS: Record<string, PromptEnhanceKey> = {
+export const UPSTREAM_ERROR_KEYS: Record<string, PromptRefineKey> = {
   auth: 'error.upstream.auth',
   'invalid-credential': 'error.upstream.invalidCredential',
   'rate-limit': 'error.upstream.rateLimit',

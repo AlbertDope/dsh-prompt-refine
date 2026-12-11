@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { apply } from '../src/index'
-import { PROMPT_ENHANCE_NAMESPACE } from '../src/config'
+import { PROMPT_REFINE_NAMESPACE } from '../src/config'
 
 /**
  * `apply()` must register its settings section on both harness generations,
@@ -51,7 +51,7 @@ describe('apply settings registration across harness generations', () => {
 
     expect(installSection).toHaveBeenCalledTimes(1)
     const call = installSection.mock.calls[0] ?? []
-    expect(call[1]).toBe(PROMPT_ENHANCE_NAMESPACE)
+    expect(call[1]).toBe(PROMPT_REFINE_NAMESPACE)
     // namespace arrives as a plain string — the alpha service validates the
     // lowercase-hyphen grammar itself and no longer takes a branded wrapper.
     expect(typeof call[1]).toBe('string')
@@ -65,7 +65,7 @@ describe('apply settings registration across harness generations', () => {
     await vi.waitFor(() => expect(legacy.installSettingsSection).toHaveBeenCalledTimes(1))
 
     const call = legacy.installSettingsSection.mock.calls[0] ?? []
-    expect(call[1]).toBe(PROMPT_ENHANCE_NAMESPACE)
+    expect(call[1]).toBe(PROMPT_REFINE_NAMESPACE)
   })
 
   it('registers nothing and still applies when no settings service ever mounts', async () => {

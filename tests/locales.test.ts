@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { en, zh, type PromptEnhanceKey } from '../src/client/locales'
+import { en, zh, type PromptRefineKey } from '../src/client/locales'
 import { UPSTREAM_ERROR_KEYS } from '../src/client/ResultPanel'
 
 /** Every wire reason `UpstreamReason` declares (src/enhancer.ts). */
@@ -36,7 +36,7 @@ describe('locale dictionaries', () => {
   })
 
   it('has non-empty copy for every key in both dictionaries', () => {
-    for (const key of Object.keys(zh) as PromptEnhanceKey[]) {
+    for (const key of Object.keys(zh) as PromptRefineKey[]) {
       expect(String(zh[key]).trim(), `zh['${key}']`).not.toBe('')
       expect(String(en[key]).trim(), `en['${key}']`).not.toBe('')
     }

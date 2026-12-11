@@ -1,21 +1,21 @@
 /**
- * Host half of the prompt-enhance plugin: the `prompt-enhance` settings
- * section, the POST /prompt-enhance/enhance route (LLM call through
+ * Host half of the prompt-refine plugin: the `prompt-refine` settings
+ * section, the POST /prompt-refine/enhance route (LLM call through
  * ctx.llm, route resolved by precedence: settings pair → session request
  * header → harness default model), and the /enhance slash command. The
  * browser half (exports "./client") contributes the composer button, the
  * preview panel, and the undo bar.
- * @module dsh-prompt-enhance
+ * @module dsh-prompt-refine
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import { Config, DEFAULT_CONFIG, PROMPT_ENHANCE_NAMESPACE, resolveConfig, type Config as PluginConfig } from './config'
+import { Config, DEFAULT_CONFIG, PROMPT_REFINE_NAMESPACE, resolveConfig, type Config as PluginConfig } from './config'
 import { installSettingsSource } from './settings-source'
-import { PROMPT_ENHANCE_ROW_IDS } from './shared/protocol'
+import { PROMPT_REFINE_ROW_IDS } from './shared/protocol'
 import { registerEnhanceRoute } from './enhance-routes'
 import { registerEnhanceCommand } from './enhance-command'
 
-export const name = 'prompt-enhance'
+export const name = 'prompt-refine'
 /**
  * Only the model service is a hard requirement. `webServer` used to be listed
  * here too, which made the whole entry — including the `/enhance` slash
@@ -27,11 +27,11 @@ export const name = 'prompt-enhance'
  */
 export const inject = ['llm']
 
-export { Config, DEFAULT_CONFIG, PROMPT_ENHANCE_NAMESPACE, resolveConfig } from './config'
+export { Config, DEFAULT_CONFIG, PROMPT_REFINE_NAMESPACE, resolveConfig } from './config'
 export type { StrategyMode } from './config'
 export { installSettingsSource } from './settings-source'
 export type { LegacySectionHooks, SettingsSource, SettingsSourceOptions } from './settings-source'
-export { PROMPT_ENHANCE_ROW_IDS } from './shared/protocol'
+export { PROMPT_REFINE_ROW_IDS } from './shared/protocol'
 export { DEFAULT_SYSTEM_PROMPT, frameUserPrompt } from './prompts'
 export { enhanceText, formatEnhanceError, resolveRoute, toEnhanceError } from './enhancer'
 export type { EnhanceCallOptions, LlmStreamFace, RoutePair, UpstreamReason } from './enhancer'
@@ -64,8 +64,8 @@ export type { EnhanceError, EnhanceResult, EnhanceRequestBody, EnhanceResponse, 
  */
 export function apply(ctx: Context, config: PluginConfig = { ...DEFAULT_CONFIG }): void {
   const source = installSettingsSource(ctx, {
-    namespace: PROMPT_ENHANCE_NAMESPACE,
-    rowIds: PROMPT_ENHANCE_ROW_IDS,
+    namespace: PROMPT_REFINE_NAMESPACE,
+    rowIds: PROMPT_REFINE_ROW_IDS,
     fallback: () => config,
     schema: Config,
     entry: config,

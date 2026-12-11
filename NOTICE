@@ -1,0 +1,24 @@
+dsh-prompt-refine
+Copyright 2026 the dsh-prompt-refine fork contributors
+
+This product is a modified fork of dsh-prompt-enhance 0.3.5.
+
+  Upstream package:  dsh-prompt-enhance 0.3.5
+  Upstream source:   https://github.com/rongxingda/dsh-prompt-enhance
+  Upstream commit:   a43a916d83499f5b31440424fbe3b5f09f5475a1
+  Upstream author:   rongxingda (see the upstream repository for its copyright notice)
+  License:           Apache License 2.0 (see LICENSE in this directory)
+
+Modifications made by this fork:
+
+  - renamed the package to dsh-prompt-refine and the cordis row id to prompt-refine;
+  - moved the host routes from /prompt-enhance/* to /prompt-refine/*;
+  - moved the settings storage key from prompt-enhance to prompt-refine;
+  - changed the default shortcut from Ctrl+Alt+E to Ctrl+Alt+R;
+  - relaxed dsh.engines.dsh so newer DSH releases are not rejected;
+  - dropped the upstream npm publish pipeline, package-lock.json and CI workflows, and
+    switched local development to pnpm;
+  - rewrote the README files and added this NOTICE plus CHANGELOG.md.
+
+The unmodified upstream source is available at the repository named above. Files under
+LICENSE are redistributed verbatim.

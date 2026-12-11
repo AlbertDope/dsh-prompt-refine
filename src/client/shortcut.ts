@@ -1,13 +1,13 @@
 /**
  * Configurable keyboard shortcut: parse the settings string (e.g.
- * "ctrl+alt+e") into a normalized combo and match keyboard events. Pure —
+ * "ctrl+alt+r") into a normalized combo and match keyboard events. Pure —
  * no listeners, fully unit-tested.
  *
  * Matching is layout-independent: the combo carries the DOM `event.code`
  * (`KeyA` / `Digit1` / `F9`), so shifted combinations (`ctrl+shift+1`,
  * where the browser reports `event.key === '!'`) keep working, and the
  * `event.key` comparison remains as a fallback.
- * @module dsh-prompt-enhance/client/shortcut
+ * @module dsh-prompt-refine/client/shortcut
  */
 
 /** One parsed shortcut combo. */

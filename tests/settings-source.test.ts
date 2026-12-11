@@ -12,10 +12,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import { installSettingsSource, type LegacySectionHooks } from '../src/settings-source'
-import { PROMPT_ENHANCE_ROW_IDS } from '../src/shared/protocol'
+import { PROMPT_REFINE_ROW_IDS } from '../src/shared/protocol'
 
-const NAMESPACE = 'prompt-enhance'
-const FALLBACK = { enabled: true, maxInputChars: 12000, shortcut: 'ctrl+alt+e', streaming: true }
+const NAMESPACE = 'prompt-refine'
+const FALLBACK = { enabled: true, maxInputChars: 12000, shortcut: 'ctrl+alt+r', streaming: true }
 
 /** Build a context that mounts exactly the services it is given. */
 function contextWith(services: Record<string, unknown>): { ctx: Context; disposers: (() => void)[] } {
@@ -42,7 +42,7 @@ function options() {
     hooks,
     value: {
       namespace: NAMESPACE,
-      rowIds: PROMPT_ENHANCE_ROW_IDS,
+      rowIds: PROMPT_REFINE_ROW_IDS,
       fallback: () => FALLBACK,
       schema: {},
       entry: FALLBACK,
@@ -53,7 +53,7 @@ function options() {
 
 describe('installSettingsSource: SettingsForms (dsh 0.2.x)', () => {
   it('reads the live section from describe() on every call', () => {
-    let section: unknown = { enabled: false, maxInputChars: 5000, shortcut: 'ctrl+alt+e', streaming: false }
+    let section: unknown = { enabled: false, maxInputChars: 5000, shortcut: 'ctrl+alt+r', streaming: false }
     const settings = {
       describe: (): unknown[] => [{ ns: NAMESPACE, value: section }],
       configure: (): (() => void) => () => {},
@@ -76,13 +76,13 @@ describe('installSettingsSource: SettingsForms (dsh 0.2.x)', () => {
     const settings = {
       describe: (): unknown[] => [
         { ns: 'llm-deepseek', value: {} },
-        { ns: 'web-ui-prompt-enhance', value: { enabled: false } },
+        { ns: 'web-ui-prompt-refine', value: { enabled: false } },
       ],
     }
     const { ctx } = contextWith({ settings })
     const source = installSettingsSource(ctx, options().value)
     expect(source.read()).toMatchObject({ enabled: false })
-    expect(source.rowId()).toBe('web-ui-prompt-enhance')
+    expect(source.rowId()).toBe('web-ui-prompt-refine')
   })
 
   it('falls back to the composition entry when describe() throws', () => {

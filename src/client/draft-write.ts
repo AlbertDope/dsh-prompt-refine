@@ -1,7 +1,7 @@
 /**
  * The single place that fills a draft back into the composer, so the command
  * chip survives the write on both the apply path and the undo path.
- * @module dsh-prompt-enhance/client/draft-write
+ * @module dsh-prompt-refine/client/draft-write
  */
 
 /** The one input action a fill-back needs. */

@@ -4,7 +4,7 @@
  * so this module re-declares the three fields the UI reads, with the same
  * defaults, and re-exports them as a subscribable store fed by the bound
  * settings scope.
- * @module dsh-prompt-enhance/client/settings
+ * @module dsh-prompt-refine/client/settings
  */
 
 /** The settings subset the browser UI consumes (mirror of the host defaults). */
@@ -26,7 +26,7 @@ void _assertMirror
 export const DEFAULT_CLIENT_SETTINGS: ClientSettings = {
   enabled: true,
   maxInputChars: 12000,
-  shortcut: 'ctrl+alt+e',
+  shortcut: 'ctrl+alt+r',
   streaming: true,
 }
 

@@ -1,7 +1,7 @@
 /**
- * The `prompt-enhance` client locale namespace: zh (key-set source of truth)
+ * The `prompt-refine` client locale namespace: zh (key-set source of truth)
  * and en dictionaries for the composer button, preview panel, and undo bar.
- * @module dsh-prompt-enhance/client/locales
+ * @module dsh-prompt-refine/client/locales
  */
 
 /** Simplified Chinese dictionary (the key-set source of truth). */
@@ -55,10 +55,10 @@ export const zh = {
 } as const
 
 /** Dictionary key union. */
-export type PromptEnhanceKey = keyof typeof zh
+export type PromptRefineKey = keyof typeof zh
 
 /** English dictionary. */
-export const en: Record<PromptEnhanceKey, string> = {
+export const en: Record<PromptRefineKey, string> = {
   'button.title': 'Enhance prompt (rewrite into a structured prompt)',
   'button.busy': 'Enhancing…',
   'button.otherBusy': 'Another session is enhancing right now — wait for it, or close its result panel first.',
@@ -108,14 +108,14 @@ export const en: Record<PromptEnhanceKey, string> = {
 }
 
 /** Both shipped dictionaries, keyed by locale id. */
-export const dictionaries: Record<'zh', typeof zh> & Record<'en', Record<PromptEnhanceKey, string>> = { zh, en }
+export const dictionaries: Record<'zh', typeof zh> & Record<'en', Record<PromptRefineKey, string>> = { zh, en }
 
 /** Locale namespace of the browser half. */
-export const NS = 'prompt-enhance' as const
+export const NS = 'prompt-refine' as const
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
-    /** The prompt-enhance button/panel copy. */
-    'prompt-enhance': PromptEnhanceKey
+    /** The prompt-refine button/panel copy. */
+    'prompt-refine': PromptRefineKey
   }
 }

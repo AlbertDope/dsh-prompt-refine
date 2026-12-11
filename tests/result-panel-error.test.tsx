@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { EnhanceError, EnhanceResult } from '../src/shared/protocol'
-import { en, zh, type PromptEnhanceKey } from '../src/client/locales'
+import { en, zh, type PromptRefineKey } from '../src/client/locales'
 import { ResultPanel } from '../src/client/ResultPanel'
 import type { PanelState } from '../src/client/ui-state'
 
@@ -37,7 +37,7 @@ const t = ((key: string, params?: Record<string, unknown>): string => {
   let text = dict[key] ?? key
   for (const [name, value] of Object.entries(params ?? {})) text = text.split(`{${name}}`).join(String(value))
   return text
-}) as TranslateNS<'prompt-enhance'>
+}) as TranslateNS<'prompt-refine'>
 
 const renderError = (error: EnhanceError): HTMLElement => {
   const state: PanelState = { sessionId: 's1', phase: 'error', original: '旧原文', error }
@@ -109,7 +109,7 @@ describe('ResultPanel upstream error copy', () => {
 
 describe('locale parity for the upstream keys', () => {
   it('has the same upstream key set in both dictionaries', () => {
-    const upstream = Object.keys(zh).filter((key) => key.startsWith('error.upstream.')) as PromptEnhanceKey[]
+    const upstream = Object.keys(zh).filter((key) => key.startsWith('error.upstream.')) as PromptRefineKey[]
     // Eight reasons, each with dedicated copy — the count the panel table expects.
     expect(upstream.sort()).toEqual(Object.keys(en).filter((key) => key.startsWith('error.upstream.')).sort())
     expect(upstream.length).toBe(REASON_EXPECTATIONS.length)

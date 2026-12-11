@@ -1,15 +1,9 @@
-# dsh-prompt-enhance bundle patch: inserts the prompt-enhance plugin row
-# into the web profile roster. Applied as a profile bundle layer (the
-# `dsh.bundle.patch` manifest field); install with
-# `dsh plugin --profile web add link:<repo>/dsh-prompt-enhance`.
+# This file is part of dsh-prompt-refine, a fork of dsh-prompt-enhance 0.3.5
+# (https://github.com/rongxingda/dsh-prompt-enhance, Apache-2.0).
 #
-# One package, both halves: the node half (exports ".") runs in the host
-# process and registers the POST /prompt-enhance/enhance route and the
-# /enhance slash command, and declares the "prompt-enhance" settings schema
-# this entry's config page renders (read live, per request); the
-# browser half (declared by `dsh.client`, served from lib/client.js) adds
-# the composer enhance button (conversation.input.right), the preview
-# panel, and the undo bar (conversation.input.dock).
+# It is applied by DSH when this package is listed in dsh.profile.bundles.
+# The row id below is the identifier used by settings, routes and the client
+# bundle; it must match PROMPT_REFINE_ROW_IDS[0] in src/shared/protocol.ts.
 - insert:
-    - id: prompt-enhance
-      name: dsh-prompt-enhance
+    - id: prompt-refine
+      name: dsh-prompt-refine

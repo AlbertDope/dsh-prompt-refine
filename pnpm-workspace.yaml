@@ -1,0 +1,6 @@
+packages:
+  - '.'
+
+# pnpm 11 renamed this setting and moved it out of package.json.
+allowBuilds:
+  esbuild: true

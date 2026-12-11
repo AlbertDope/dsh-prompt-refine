@@ -30,7 +30,7 @@ beforeEach(() => {
   setClientSettings({
     enabled: true,
     maxInputChars: 12000,
-    shortcut: 'ctrl+alt+e',
+    shortcut: 'ctrl+alt+r',
     streaming: true,
   })
 })
@@ -93,7 +93,7 @@ describe('browser half boot', () => {
     apply(ctx)
     const settings = getClientSettings()
     expect(settings.enabled).toBe(true)
-    expect(settings.shortcut).toBe('ctrl+alt+e')
+    expect(settings.shortcut).toBe('ctrl+alt+r')
     expect(settings.maxInputChars).toBeGreaterThan(1000)
   })
 })

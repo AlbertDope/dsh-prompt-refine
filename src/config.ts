@@ -2,13 +2,13 @@
  * Plugin configuration: one schemastery schema rendered automatically by
  * Settings → 插件配置, plus pure resolution/validation shared by the host
  * route, the slash command, and (mirrored defaults) the browser half.
- * @module dsh-prompt-enhance/config
+ * @module dsh-prompt-refine/config
  */
 
 import z from '@deepseek-ai/schemastery'
 
 /** Settings namespace of the plugin section. */
-export const PROMPT_ENHANCE_NAMESPACE = 'prompt-enhance'
+export const PROMPT_REFINE_NAMESPACE = 'prompt-refine'
 
 /** How a non-empty `systemPrompt` combines with the built-in strategy. */
 export type StrategyMode = 'replace-default' | 'extend-default'
@@ -64,7 +64,7 @@ export interface Config {
    * after the built-in strategy, keeping those rules in force.
    */
   strategyMode: StrategyMode
-  /** Composer keyboard shortcut, e.g. "ctrl+alt+e"; empty disables it. */
+  /** Composer keyboard shortcut, e.g. "ctrl+alt+r"; empty disables it. */
   shortcut: string
   /** Max concurrently running enhancements (host-side resource cap). */
   maxConcurrent: number
@@ -102,7 +102,7 @@ export const DEFAULT_CONFIG: Config = {
   timeoutMs: 60000,
   systemPrompt: '',
   strategyMode: 'replace-default',
-  shortcut: 'ctrl+alt+e',
+  shortcut: 'ctrl+alt+r',
   maxConcurrent: 2,
   rateLimitPerMinute: 10,
   streaming: true,
@@ -144,7 +144,7 @@ export const Config = z.object({
   timeoutMs: z.number().step(1).min(5000).max(600000).default(DEFAULT_CONFIG.timeoutMs).description('单次增强的超时（毫秒）').volatile(),
   systemPrompt: z.string().role('textarea').default(DEFAULT_CONFIG.systemPrompt).description('系统提示词；留空使用内置增强策略').volatile(),
   strategyMode: z.union(['replace-default', 'extend-default']).default(DEFAULT_CONFIG.strategyMode).description('自定义系统提示词的组合方式：整体替换内置策略（默认；内置策略的不编造、只输出正文等硬性约束不会自动保留），或把自定义文本追加在内置策略之后（硬性约束继续生效）').volatile(),
-  shortcut: z.string().default(DEFAULT_CONFIG.shortcut).description('触发快捷键（如 ctrl+alt+e；须包含 ctrl/alt/meta 中至少一个修饰键，shift 仅可作附加，纯字母/数字或 shift+字母会被忽略；留空禁用）').volatile(),
+  shortcut: z.string().default(DEFAULT_CONFIG.shortcut).description('触发快捷键（如 ctrl+alt+r；须包含 ctrl/alt/meta 中至少一个修饰键，shift 仅可作附加，纯字母/数字或 shift+字母会被忽略；留空禁用）').volatile(),
   maxConcurrent: z.number().step(1).min(1).max(16).default(DEFAULT_CONFIG.maxConcurrent).description('宿主侧并发上限：同时进行的增强调用数，超出的请求返回 429').volatile(),
   rateLimitPerMinute: z.number().step(1).min(1).max(600).default(DEFAULT_CONFIG.rateLimitPerMinute).description('每分钟增强次数上限（滑动窗口），超出返回 429').volatile(),
   streaming: z.boolean().default(DEFAULT_CONFIG.streaming).description('增量展示：模型边写边在面板显示（仅影响显示节奏，最终结果不变；宿主或网络不支持时自动回退为一次性返回）').volatile(),
@@ -180,21 +180,21 @@ function resolveReasoningEffort(value: unknown): ReasoningEffortChoice {
  * @throws Error describing the first violated invariant.
  */
 export function resolveConfig(config: Config): Config {
-  if (config === null || typeof config !== 'object') throw new Error('prompt-enhance: configuration is required')
-  if (typeof config.enabled !== 'boolean') throw new Error('prompt-enhance: enabled 必须是布尔值')
+  if (config === null || typeof config !== 'object') throw new Error('prompt-refine: configuration is required')
+  if (typeof config.enabled !== 'boolean') throw new Error('prompt-refine: enabled 必须是布尔值')
   const hasProvider = config.provider !== undefined && config.provider !== ''
   const hasModel = config.model !== undefined && config.model !== ''
   if (hasProvider !== hasModel) {
-    throw new Error('prompt-enhance: provider 与 model 必须成对填写（要么都填，要么都留空以跟随当前会话模型）')
+    throw new Error('prompt-refine: provider 与 model 必须成对填写（要么都填，要么都留空以跟随当前会话模型）')
   }
   const provider = hasProvider ? (config.provider ?? '').trim() : config.provider
   const model = hasModel ? (config.model ?? '').trim() : config.model
   if ((hasProvider && provider === '') || (hasModel && model === '')) {
-    throw new Error('prompt-enhance: provider/model 覆盖必须是非空字符串')
+    throw new Error('prompt-refine: provider/model 覆盖必须是非空字符串')
   }
   const temperature = config.temperature
   if (typeof temperature !== 'number' || !Number.isFinite(temperature) || temperature < 0 || temperature > 1) {
-    throw new Error('prompt-enhance: temperature 必须是 0–1 之间的有限数字')
+    throw new Error('prompt-refine: temperature 必须是 0–1 之间的有限数字')
   }
   // Whitespace-only is "absent", not "set": the explicit pair is definitionally
   // non-empty, so a blank override strips away as `undefined` rather than
@@ -206,7 +206,7 @@ export function resolveConfig(config: Config): Config {
   }
   const intInRange = (value: unknown, name: string, min: number, max: number): number => {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
-      throw new Error(`prompt-enhance: ${name} 必须是 ${min}–${max} 之间的整数`)
+      throw new Error(`prompt-refine: ${name} 必须是 ${min}–${max} 之间的整数`)
     }
     return value
   }
