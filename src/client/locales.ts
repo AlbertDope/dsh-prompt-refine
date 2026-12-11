@@ -25,6 +25,14 @@ export const zh = {
   'panel.stale.warn': '草稿在增强期间有改动——增强结果基于增强前的文本。回填将覆盖你的最新编辑(撤销可恢复回填前的草稿)。',
   'panel.model': '模型：{provider} / {model}',
   'panel.elapsed': '耗时 {ms}',
+  'confirm.title': '先确认我有没有理解对',
+  'confirm.goal': '你要的是',
+  'confirm.acceptance': '怎么算做完',
+  'confirm.assumptions': '我假设了',
+  'confirm.none': '没有额外假设',
+  'confirm.hint': '确认后才生成改写；也可以跳过确认直接改写。原输入在生成前不会被改动。',
+  'confirm.accept': '对，开始改写',
+  'confirm.skip': '跳过确认，直接改写',
   'undo.applied': '已用增强结果替换原提示词',
   'undo.undo': '撤销',
   'undo.dismiss': '关闭提示',
@@ -52,6 +60,7 @@ export const zh = {
   'error.upstream.contextWindow': '输入超出模型上下文窗口，请精简原文或更换模型。',
   'error.upstream.toolCall': '模型请求了工具调用，提示词增强只需要纯文本；请更换模型后重试。',
   'error.upstream.maxTokens': '重写结果达到输出上限（maxOutputTokens），请在设置中调大上限或精简原文后重试。',
+  'error.upstream.restate': '模型返回的复述内容不是有效 JSON，无法确认理解；请重试或关闭「先复述再改写」。',
 } as const
 
 /** Dictionary key union. */
@@ -78,6 +87,14 @@ export const en: Record<PromptRefineKey, string> = {
   'panel.stale.warn': 'The draft changed while enhancing — the result is based on the pre-enhance text. Applying will overwrite your latest edits (undo restores the draft as it was before applying).',
   'panel.model': 'Model: {provider} / {model}',
   'panel.elapsed': '{ms} elapsed',
+  'confirm.title': 'Confirm I understood this correctly',
+  'confirm.goal': 'You want',
+  'confirm.acceptance': 'Done means',
+  'confirm.assumptions': 'I assume',
+  'confirm.none': 'No extra assumptions',
+  'confirm.hint': 'The rewrite starts only after you confirm (or skip). Your draft stays untouched until you apply a result.',
+  'confirm.accept': 'Yes, rewrite it',
+  'confirm.skip': 'Skip, rewrite now',
   'undo.applied': 'Original prompt replaced by the enhanced version',
   'undo.undo': 'Undo',
   'undo.dismiss': 'Dismiss',
@@ -105,6 +122,7 @@ export const en: Record<PromptRefineKey, string> = {
   'error.upstream.contextWindow': 'The input exceeds the model context window — shorten it or switch models.',
   'error.upstream.toolCall': 'The model requested tool calls, but prompt enhance needs plain text — switch models and retry.',
   'error.upstream.maxTokens': 'The rewrite hit the output cap (maxOutputTokens) — raise it in settings or shorten the draft.',
+  'error.upstream.restate': 'The restate answer was not valid JSON, so the understanding cannot be confirmed — retry, or turn off "restate before rewrite".',
 }
 
 /** Both shipped dictionaries, keyed by locale id. */

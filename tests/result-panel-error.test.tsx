@@ -26,6 +26,7 @@ const REASON_EXPECTATIONS: readonly { reason: string; specific: string }[] = [
   { reason: 'rate-limit', specific: zh['error.upstream.rateLimit'] },
   { reason: 'quota', specific: zh['error.upstream.quota'] },
   { reason: 'empty', specific: zh['error.upstream.empty'] },
+  { reason: 'restate', specific: zh['error.upstream.restate'] },
   { reason: 'context-window', specific: zh['error.upstream.contextWindow'] },
   { reason: 'tool-call', specific: zh['error.upstream.toolCall'] },
   { reason: 'max-tokens', specific: zh['error.upstream.maxTokens'] },

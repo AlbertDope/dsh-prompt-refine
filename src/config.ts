@@ -6,6 +6,7 @@
  */
 
 import z from '@deepseek-ai/schemastery'
+import type { ScriptVersion } from './prompts'
 
 /** Settings namespace of the plugin section. */
 export const PROMPT_REFINE_NAMESPACE = 'prompt-refine'
@@ -57,6 +58,17 @@ export interface Config {
   /** System prompt; default is the built-in enhancement strategy. */
   systemPrompt: string
   /**
+   * Which built-in rewrite strategy is the default: `v2` (goal + acceptance
+   * only when mandatory, role/steps only when they carry information) or `v1`
+   * (the legacy six-section template, kept for rollback).
+   */
+  templateVersion: ScriptVersion
+  /**
+   * Ask the model to restate what the draft asks for and let the user confirm
+   * it before the rewrite. Costs one extra model call per enhancement.
+   */
+  confirmBeforeRewrite: boolean
+  /**
    * How a non-empty `systemPrompt` combines with the built-in strategy.
    * `replace-default` (the default, matching earlier versions) swaps the
    * built-in strategy out entirely — its hard rules are NOT retained and must
@@ -101,6 +113,8 @@ export const DEFAULT_CONFIG: Config = {
   maxInputChars: 12000,
   timeoutMs: 60000,
   systemPrompt: '',
+  templateVersion: 'v2',
+  confirmBeforeRewrite: true,
   strategyMode: 'replace-default',
   shortcut: 'ctrl+alt+r',
   maxConcurrent: 2,
@@ -143,6 +157,8 @@ export const Config = z.object({
   maxInputChars: z.number().step(1).min(200).max(200000).default(DEFAULT_CONFIG.maxInputChars).description('输入字数上限；超限拒绝而不截断，避免改变原意').volatile(),
   timeoutMs: z.number().step(1).min(5000).max(600000).default(DEFAULT_CONFIG.timeoutMs).description('单次增强的超时（毫秒）').volatile(),
   systemPrompt: z.string().role('textarea').default(DEFAULT_CONFIG.systemPrompt).description('系统提示词；留空使用内置增强策略').volatile(),
+  templateVersion: z.union(['v1', 'v2']).default(DEFAULT_CONFIG.templateVersion).description('内置策略版本：v2（默认，只强制写目标与验收标准，角色/步骤按需）或 v1（旧版六段模板，用于回滚对照）').volatile(),
+  confirmBeforeRewrite: z.boolean().default(DEFAULT_CONFIG.confirmBeforeRewrite).description('先复述再改写：点 ✨ 后先让模型复述「要什么/怎么算做完/作了哪些假设」，你确认后才生成；每次多一轮模型调用').volatile(),
   strategyMode: z.union(['replace-default', 'extend-default']).default(DEFAULT_CONFIG.strategyMode).description('自定义系统提示词的组合方式：整体替换内置策略（默认；内置策略的不编造、只输出正文等硬性约束不会自动保留），或把自定义文本追加在内置策略之后（硬性约束继续生效）').volatile(),
   shortcut: z.string().default(DEFAULT_CONFIG.shortcut).description('触发快捷键（如 ctrl+alt+r；须包含 ctrl/alt/meta 中至少一个修饰键，shift 仅可作附加，纯字母/数字或 shift+字母会被忽略；留空禁用）').volatile(),
   maxConcurrent: z.number().step(1).min(1).max(16).default(DEFAULT_CONFIG.maxConcurrent).description('宿主侧并发上限：同时进行的增强调用数，超出的请求返回 429').volatile(),
@@ -223,6 +239,8 @@ export function resolveConfig(config: Config): Config {
     maxInputChars: intInRange(config.maxInputChars, 'maxInputChars', 200, 200000),
     timeoutMs: intInRange(config.timeoutMs, 'timeoutMs', 5000, 600000),
     systemPrompt: typeof config.systemPrompt === 'string' ? config.systemPrompt : '',
+    templateVersion: config.templateVersion === 'v1' ? 'v1' : 'v2',
+    confirmBeforeRewrite: typeof config.confirmBeforeRewrite === 'boolean' ? config.confirmBeforeRewrite : DEFAULT_CONFIG.confirmBeforeRewrite,
     // Tolerate absent or hand-edited values: anything but the extend literal
     // means replace, so stored sections from earlier versions keep exactly
     // the behavior they were saved under.

@@ -14,6 +14,8 @@ export interface ClientSettings {
   shortcut: string
   /** Show the model's output as it streams (host may still fall back). */
   streaming: boolean
+  /** Restate the draft and wait for the user's confirmation before rewriting. */
+  confirmBeforeRewrite: boolean
 }
 
 // Compile-time guarantee: the mirror only tracks keys that exist in the host
@@ -28,6 +30,7 @@ export const DEFAULT_CLIENT_SETTINGS: ClientSettings = {
   maxInputChars: 12000,
   shortcut: 'ctrl+alt+r',
   streaming: true,
+  confirmBeforeRewrite: true,
 }
 
 const listeners = new Set<() => void>()
@@ -75,5 +78,6 @@ export function decodeClientSettings(section: unknown): ClientSettings {
       : DEFAULT_CLIENT_SETTINGS.maxInputChars,
     shortcut: typeof record.shortcut === 'string' ? record.shortcut : DEFAULT_CLIENT_SETTINGS.shortcut,
     streaming: typeof record.streaming === 'boolean' ? record.streaming : DEFAULT_CLIENT_SETTINGS.streaming,
+    confirmBeforeRewrite: typeof record.confirmBeforeRewrite === 'boolean' ? record.confirmBeforeRewrite : DEFAULT_CLIENT_SETTINGS.confirmBeforeRewrite,
   }
 }

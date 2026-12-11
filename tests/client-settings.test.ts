@@ -12,6 +12,7 @@ describe('decodeClientSettings', () => {
       maxInputChars: DEFAULT_CONFIG.maxInputChars,
       shortcut: DEFAULT_CONFIG.shortcut,
       streaming: DEFAULT_CONFIG.streaming,
+      confirmBeforeRewrite: DEFAULT_CONFIG.confirmBeforeRewrite,
     })
   })
 
@@ -24,7 +25,7 @@ describe('decodeClientSettings', () => {
   it('reads well-formed fields', () => {
     expect(
       decodeClientSettings({ enabled: false, maxInputChars: 8000, shortcut: 'ctrl+shift+e', streaming: false }),
-    ).toEqual({ enabled: false, maxInputChars: 8000, shortcut: 'ctrl+shift+e', streaming: false })
+    ).toEqual({ enabled: false, maxInputChars: 8000, shortcut: 'ctrl+shift+e', streaming: false, confirmBeforeRewrite: true })
   })
 
   it('falls back field-by-field on bad values', () => {

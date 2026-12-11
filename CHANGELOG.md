@@ -3,6 +3,27 @@
 本文件只记录本 fork（`dsh-prompt-refine`）自身的变更；上游 `dsh-prompt-enhance` 的历史见
 `docs/` 下随仓库保留的 release notes 与上游仓库。
 
+## 0.2.0 — 2026-12-11
+
+按「土豆姐 / Anthropic 实测」结论重写模板，并加入「先复述、确认后再改写」的两阶段流程。
+
+### 变更
+
+- 默认模板（`strategyMode: replace-default`）换成 v2：只保留「这件事/做到什么算成功/边界」三类信息，
+  不再固定编造角色与多余步骤；`templateVersion` 设置「默认（v2）」/「旧版（v1）」可切回原模板。
+- 新增「先复述再改写」阶段：复述草稿的真实意图，列出验收标准与假设，用户确认（或跳过）后才真正改写；
+  设置项 `confirmBeforeRewrite`，默认开。复述结果会作为改写阶段的已知前提一起下发。
+- 新增 `POST /prompt-refine/enhance` 两阶段协议：`stage: 'restate'` 返回
+  `{ goal, acceptance, assumptions }`，改写请求可带 `confirmed` 携带已确认的摘要。
+- 面板新增确认态：显示「这件事」「做到什么算成功」「我做的假设」与「确认并改写 / 跳过确认」按钮。
+- 设置面板新增「改写前先复述确认」「提示词模板版本」两项；`prompt-refine:settings` 载荷增加
+  `confirmBeforeRewrite`、`templateVersion`。
+- 测试：263 个用例（24 个文件）全绿，新增复述协议、确认阶段与模板版本的覆盖。
+
+### 已知
+
+- 分组字段（目标 / 验收 / 边界三段格式）不是本次版本的目标，等验证完这一版再决定。
+
 ## 0.1.0 — 2026-12-11
 
 首个本地分支版本，基于上游 `dsh-prompt-enhance@0.3.5`（commit `a43a916`）做等价迁移。

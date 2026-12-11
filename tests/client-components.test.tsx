@@ -14,7 +14,7 @@ import { useSyncExternalStore } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { EnhanceButton } from '../src/client/EnhanceButton'
 import { UndoBar } from '../src/client/UndoBar'
-import { requestEnhance, requestEnhanceStream } from '../src/client/enhance-client'
+import { requestEnhance, requestEnhanceStream, requestRestate } from '../src/client/enhance-client'
 import { zh } from '../src/client/locales'
 import * as ui from '../src/client/ui-state'
 import { DEFAULT_CLIENT_SETTINGS, setClientSettings } from '../src/client/settings'
@@ -56,6 +56,7 @@ vi.mock('../src/client/enhance-client', () => ({
   },
   requestEnhance: vi.fn(),
   requestEnhanceStream: vi.fn(),
+  requestRestate: vi.fn(),
 }))
 
 const t = ((key: string, params?: Record<string, unknown>): string => {
@@ -117,7 +118,8 @@ const enhanceButton = (): HTMLButtonElement => screen.getByRole('button', { name
 beforeEach(() => {
   vi.mocked(requestEnhance).mockReset()
   vi.mocked(requestEnhanceStream).mockReset()
-  setClientSettings({ ...DEFAULT_CLIENT_SETTINGS, streaming: false })
+  vi.mocked(requestRestate).mockReset()
+  setClientSettings({ ...DEFAULT_CLIENT_SETTINGS, streaming: false, confirmBeforeRewrite: false })
 })
 
 describe('dsh 0.1.2-rc.1 dual-compat (host omits sessionId)', () => {
@@ -375,7 +377,7 @@ describe('incremental streaming display', () => {
   afterEach(cleanup)
 
   it('shows partial text while the call is in flight and settles on the final body', async () => {
-    setClientSettings({ ...DEFAULT_CLIENT_SETTINGS, streaming: true })
+    setClientSettings({ ...DEFAULT_CLIENT_SETTINGS, streaming: true, confirmBeforeRewrite: false })
     const input = makeFakeInput({ draft: '旧原文' })
     renderComposer(input, { setDraft: vi.fn() } as never, 's2')
     const result = { text: '增强文本', provider: 'p', model: 'm', elapsedMs: 5 }
@@ -433,5 +435,30 @@ describe('incremental streaming display', () => {
       unsubscribe()
       ui.closePanel()
     }
+  })
+})
+
+describe('确认阶段（先复述再改写）', () => {
+  afterEach(cleanup)
+
+  it('先展示理解摘要，点确认后才真正改写', async () => {
+    setClientSettings({ ...DEFAULT_CLIENT_SETTINGS, streaming: false, confirmBeforeRewrite: true })
+    const input = makeFakeInput({ draft: '旧原文' })
+    renderComposer(input, { setDraft: vi.fn() } as never, 's9')
+    const restate = { goal: '把周报写清楚', acceptance: '老板能直接转发', assumptions: ['对象是部门周会'] }
+    vi.mocked(requestRestate).mockResolvedValue(restate)
+    vi.mocked(requestEnhance).mockResolvedValue({ text: '增强文本', provider: 'p', model: 'm', elapsedMs: 5 })
+
+    fireEvent.click(enhanceButton())
+    expect(await screen.findByText(new RegExp(zh['confirm.title']))).toBeTruthy()
+    expect(screen.getByText('把周报写清楚')).toBeTruthy()
+    expect(requestEnhance).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: zh['confirm.accept'] }))
+    expect(await screen.findByText('增强文本')).toBeTruthy()
+    expect(requestEnhance).toHaveBeenCalledWith(
+      { sessionId: 's9', text: '旧原文', confirmed: restate },
+      expect.anything(),
+    )
   })
 })

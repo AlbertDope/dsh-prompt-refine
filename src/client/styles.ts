@@ -158,6 +158,22 @@ export const CSS = `
   color: var(--pe-warn-fg);
 }
 
+.dsh-pe-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  overflow: auto;
+  font-size: 13px;
+}
+.dsh-pe-confirm .dsh-pe-confirm-title { font-weight: 600; }
+.dsh-pe-confirm .dsh-pe-confirm-row { display: flex; gap: 10px; align-items: flex-start; }
+.dsh-pe-confirm .dsh-pe-confirm-k { flex: 0 0 76px; font-size: 12px; opacity: 0.55; padding-top: 1px; }
+.dsh-pe-confirm .dsh-pe-confirm-v { flex: 1 1 auto; line-height: 1.6; }
+.dsh-pe-confirm .dsh-pe-confirm-list { margin: 0; padding-left: 18px; line-height: 1.6; }
+.dsh-pe-confirm .dsh-pe-muted { opacity: 0.5; }
+.dsh-pe-confirm .dsh-pe-hint { font-size: 11px; opacity: 0.55; }
+
 .dsh-pe-btn {
   display: inline-flex;
   align-items: center;

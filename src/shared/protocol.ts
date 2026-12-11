@@ -39,12 +39,41 @@ export const PROMPT_REFINE_ROW_IDS: readonly string[] = [
   'web-ui-prompt-refine',
 ]
 
+/** Which of the two optional steps of one enhancement run this request asks for. */
+export type EnhanceStage = 'restate' | 'rewrite'
+
+/** The user-confirmed restate summary carried into the rewrite call. */
+export interface ConfirmedUnderstanding {
+  goal: string
+  acceptance: string
+  assumptions: string[]
+}
+
 /** Request body of one enhance call. */
 export interface EnhanceRequestBody {
   /** Session whose model route should serve the call; absent forces settings/defaults. */
   sessionId?: string
   /** The raw draft text to rewrite. */
   text: string
+  /**
+   * Which step to run when the confirm-before-rewrite option is on. Absent (or
+   * `rewrite`) is the classic one-shot rewrite; `restate` returns a summary of
+   * what the draft asks for instead of the rewrite, for the user to confirm.
+   */
+  stage?: EnhanceStage
+  /**
+   * The summary the user confirmed in the restate step. Only meaningful for
+   * `stage: 'rewrite'`; the host frames it as approved context and keeps the
+   * raw draft authoritative.
+   */
+  confirmed?: ConfirmedUnderstanding
+}
+
+/** One restate response: what the plugin believes the draft asks for. */
+export interface RestateResult {
+  goal: string
+  acceptance: string
+  assumptions: string[]
 }
 
 /** One successful enhancement. */
@@ -109,6 +138,7 @@ export interface EnhanceError {
 /** Response envelope of the enhance route. */
 export type EnhanceResponse =
   | { ok: true; value: EnhanceResult }
+  | { ok: true; stage: 'restate'; restate: RestateResult }
   | { ok: false; error: EnhanceError }
 
 /**

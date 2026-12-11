@@ -8,13 +8,13 @@
  * @module dsh-prompt-refine/client/ui-state
  */
 
-import type { EnhanceError, EnhanceResult } from '../shared/protocol'
+import type { EnhanceError, EnhanceResult, RestateResult } from '../shared/protocol'
 import { createUndoStack, type UndoStack } from './undo-stack'
 
 /** What the preview panel shows for one enhancement. */
 export interface PanelState {
   readonly sessionId: string
-  readonly phase: 'loading' | 'result' | 'error'
+  readonly phase: 'confirm' | 'loading' | 'result' | 'error'
   /** The draft as it was when the request started (never mutated). */
   readonly original: string
   /**
@@ -25,6 +25,8 @@ export interface PanelState {
    */
   readonly prefix?: string
   readonly result?: EnhanceResult
+  /** The restate summary shown in the confirm phase. */
+  readonly restate?: RestateResult
   readonly error?: EnhanceError
   /** Cancels the in-flight request; absent once settled. */
   readonly abort?: () => void
@@ -160,9 +162,20 @@ function abortOf(state: PanelState | undefined): void {
 
 /** Open (or replace) the panel in the loading phase. Any in-flight request
  * from the replaced panel is aborted first, so it cannot become an orphan. */
-export function openLoading(state: Omit<PanelState, 'phase' | 'result' | 'error'>): void {
+export function openLoading(state: Omit<PanelState, 'phase' | 'result' | 'error' | 'restate'>): void {
   abortOf(panelState)
   panelState = { ...state, phase: 'loading' }
+  notify()
+}
+
+/**
+ * Open the panel in the confirm phase: the restate summary is shown and the
+ * user decides whether the rewrite runs. Any in-flight request from the
+ * replaced panel is aborted first.
+ */
+export function openConfirm(state: { sessionId: string; original: string; prefix?: string; restate: RestateResult }): void {
+  abortOf(panelState)
+  panelState = { ...state, phase: 'confirm' }
   notify()
 }
 

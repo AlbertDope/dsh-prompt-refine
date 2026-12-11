@@ -5,7 +5,7 @@
  * @module dsh-prompt-refine/client/enhance-client
  */
 
-import { ENHANCE_ENDPOINT, ENHANCE_STREAM_ENDPOINT, type EnhanceError, type EnhanceErrorCode, type EnhanceRequestBody, type EnhanceResult, type EnhanceStreamEvent } from '../shared/protocol'
+import { ENHANCE_ENDPOINT, ENHANCE_STREAM_ENDPOINT, type EnhanceError, type EnhanceErrorCode, type EnhanceRequestBody, type EnhanceResult, type EnhanceStreamEvent, type RestateResult } from '../shared/protocol'
 
 /** Typed fetch failure carrying the wire error. */
 export class EnhanceClientError extends Error {
@@ -249,4 +249,55 @@ export async function requestEnhance(body: EnhanceRequestBody, signal?: AbortSig
     throw new EnhanceClientError({ code: 'internal', message: '无法连接宿主服务，请确认 dsh web 正在运行后重试。' })
   }
   return readEnvelope(response)
+}
+
+/**
+ * Request the restate step: what the draft asks for, how a correct result is
+ * recognized, and what the rewrite must assume — shown to the user for
+ * confirmation before the rewrite runs.
+ * @param body - the session id and the raw draft text.
+ * @param signal - caller cancellation.
+ * @returns the validated restate summary.
+ * @throws EnhanceClientError with a displayable message on every failure.
+ */
+export async function requestRestate(body: EnhanceRequestBody, signal?: AbortSignal): Promise<RestateResult> {
+  let response: Response
+  try {
+    response = await fetch(ENHANCE_ENDPOINT, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: jsonBody({ ...body, stage: 'restate' }),
+      signal,
+    } as RequestInit)
+  } catch (error) {
+    if (signal?.aborted) {
+      throw new EnhanceClientError({ code: 'internal', message: '已取消增强；原输入未改动。' })
+    }
+    void error
+    throw new EnhanceClientError({ code: 'internal', message: '无法连接宿主服务，请确认 dsh web 正在运行后重试。' })
+  }
+  if (!response.ok) throw await rejectionOf(response)
+  let parsed: unknown
+  try {
+    parsed = await response.json()
+  } catch {
+    throw new EnhanceClientError({ code: 'internal', message: '宿主服务返回了无法解析的响应。' })
+  }
+  const envelope = parsed as { ok?: unknown; stage?: unknown; restate?: unknown; error?: unknown } | null
+  if (envelope !== null && typeof envelope === 'object' && envelope.ok === false && envelope.error !== undefined) {
+    throw new EnhanceClientError(parseError(envelope.error))
+  }
+  const restate = envelope !== null && typeof envelope === 'object' ? envelope.restate : undefined
+  const record = restate as Partial<RestateResult> | null
+  if (
+    record !== null && typeof record === 'object'
+    && typeof record.goal === 'string' && record.goal !== ''
+    && typeof record.acceptance === 'string' && record.acceptance !== ''
+  ) {
+    const assumptions = Array.isArray(record.assumptions)
+      ? record.assumptions.filter((item): item is string => typeof item === 'string' && item !== '')
+      : []
+    return { goal: record.goal, acceptance: record.acceptance, assumptions }
+  }
+  throw new EnhanceClientError({ code: 'internal', message: '宿主服务返回了无法解析的复述结果。' })
 }

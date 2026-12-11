@@ -14,9 +14,9 @@ import { createPortal } from 'react-dom'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { InputState } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { EnhanceError } from '../shared/protocol'
+import type { ConfirmedUnderstanding, EnhanceError, RestateResult } from '../shared/protocol'
 import { checkInputText } from '../shared/validate'
-import { EnhanceClientError, requestEnhance, requestEnhanceStream } from './enhance-client'
+import { EnhanceClientError, requestEnhance, requestEnhanceStream, requestRestate } from './enhance-client'
 import { writeDraft } from './draft-write'
 import { ResultPanel } from './ResultPanel'
 import * as ui from './ui-state'
@@ -75,6 +75,12 @@ function leadingCommandOf(draft: string): string | undefined {
   return match === null ? undefined : match[0]
 }
 
+/** Normalize any thrown value into the wire error shape the panel renders. */
+function toDetail(error: unknown): EnhanceError {
+  if (error instanceof EnhanceClientError) return error.detail
+  return { code: 'internal', message: error instanceof Error ? error.message : String(error) }
+}
+
 /** One composer's enhance trigger. */
 export function EnhanceButton(props: EnhanceButtonProps): ReactNode {
   const { t, sessionId, useInput, inputActions } = props
@@ -105,18 +111,55 @@ export function EnhanceButton(props: EnhanceButtonProps): ReactNode {
   const settings = useSyncExternalStore(subscribeClientSettings, getClientSettings)
   const panel = useSyncExternalStore(ui.subscribe, ui.getPanel)
   const rootRef = useRef<HTMLButtonElement | null>(null)
-  const busy = panel !== undefined && panel.sessionId === uiKey && panel.phase === 'loading'
+  /**
+   * The body/prefix pair of the enhancement being confirmed or rewritten.
+   * The panel only carries display state; this is the request material the
+   * confirm step hands from the restate call to the rewrite call.
+   */
+  const pendingRef = useRef<{ body: string; prefix: string; original: string } | null>(null)
+  const busy = panel !== undefined && panel.sessionId === uiKey && (panel.phase === 'loading' || panel.phase === 'confirm')
   // The preview panel is a single shared slot, so the UI admits exactly ONE
   // in-flight enhancement at a time across all sessions: `anyBusy` disables
   // every other composer's button while one request is loading. This is
   // deliberately stricter than the host `maxConcurrent` cap (default 2) —
   // that cap protects the /enhance command plane and multi-client callers,
   // while the single-panel UI cannot show two loading states anyway.
-  const anyBusy = panel !== undefined && panel.phase === 'loading'
+  const anyBusy = panel !== undefined && (panel.phase === 'loading' || panel.phase === 'confirm')
   // The OTHER composer is the one loading. See the button render below: a
   // cross-session busy state used to disable this button with no explanation,
   // which reads as "broken" in a multi-session layout.
   const otherBusy = anyBusy && !busy
+
+  /** Run the rewrite of the pending draft, optionally carrying the confirmed summary. */
+  const rewrite = useCallback((confirmed: ConfirmedUnderstanding | undefined): void => {
+    const pending = pendingRef.current
+    if (pending === null) return
+    // A panel owned by ANOTHER session must not be replaced from here; an
+    // absent panel is the normal state right after the click.
+    const current = ui.getPanel()
+    if (current !== undefined && current.sessionId !== uiKey) return
+    const controller = new AbortController()
+    ui.openLoading({
+      sessionId: uiKey,
+      original: pending.original,
+      ...(pending.prefix === '' ? {} : { prefix: pending.prefix }),
+      abort: () => controller.abort(),
+    })
+    const settle = (result: Parameters<typeof ui.settleResult>[1]): void => ui.settleResult(uiKey, result)
+    const fail = (error: unknown): void => ui.settleError(uiKey, toDetail(error))
+    const body = { sessionId: wireId, text: pending.body, ...(confirmed === undefined ? {} : { confirmed }) }
+    // Progressive display when enabled: the panel fills in as the model
+    // writes, and degrades to the one-shot call on its own when the host or
+    // the transport cannot stream.
+    if (settings.streaming) {
+      requestEnhanceStream(body, {
+        signal: controller.signal,
+        onDelta: (delta: string): void => ui.appendDelta(uiKey, delta),
+      }).then(settle, fail)
+      return
+    }
+    requestEnhance(body, controller.signal).then(settle, fail)
+  }, [settings.streaming, uiKey, wireId])
 
   /** Guard chain + fetch + panel transition for this session. */
   const start = useCallback((): void => {
@@ -175,27 +218,23 @@ export function EnhanceButton(props: EnhanceButtonProps): ReactNode {
       ui.openError(uiKey, draft, { code: 'rejected', localized: occurrences })
       return
     }
-    const controller = new AbortController()
-    ui.openLoading({ sessionId: uiKey, original: draft, ...(prefix === '' ? {} : { prefix }), abort: () => controller.abort() })
-    const settle = (result: Parameters<typeof ui.settleResult>[1]): void => ui.settleResult(uiKey, result)
-    const fail = (error: unknown): void => {
-      const detail: EnhanceError = error instanceof EnhanceClientError
-        ? error.detail
-        : { code: 'internal', message: error instanceof Error ? error.message : String(error) }
-      ui.settleError(uiKey, detail)
-    }
-    // Progressive display when enabled: the panel fills in as the model
-    // writes, and degrades to the one-shot call on its own when the host or
-    // the transport cannot stream.
-    if (settings.streaming) {
-      requestEnhanceStream({ sessionId: wireId, text: body }, {
-        signal: controller.signal,
-        onDelta: (delta: string): void => ui.appendDelta(uiKey, delta),
-      }).then(settle, fail)
+    pendingRef.current = { body, prefix, original: draft }
+    // Confirm-before-rewrite: restate what the draft asks for, let the user
+    // approve that reading, then run the rewrite. One extra model call, only
+    // when the option is on.
+    if (settings.confirmBeforeRewrite) {
+      const controller = new AbortController()
+      ui.openLoading({ sessionId: uiKey, original: draft, ...(prefix === '' ? {} : { prefix }), abort: () => controller.abort() })
+      requestRestate({ sessionId: wireId, text: body }, controller.signal).then(
+        (restate: RestateResult): void => {
+          ui.openConfirm({ sessionId: uiKey, original: draft, ...(prefix === '' ? {} : { prefix }), restate })
+        },
+        (error: unknown): void => ui.settleError(uiKey, toDetail(error)),
+      )
       return
     }
-    requestEnhance({ sessionId: wireId, text: body }, controller.signal).then(settle, fail)
-  }, [anyBusy, claimToken, draft, attachmentCount, occurrenceCount, phase, settings, uiKey, wireId, t])
+    rewrite(undefined)
+  }, [anyBusy, claimToken, draft, attachmentCount, occurrenceCount, phase, rewrite, settings.confirmBeforeRewrite, settings.enabled, settings.maxInputChars, uiKey, wireId, t])
 
   // The session registry holds a stable identity; run always dispatches to
   // the latest start callback. The refresh rides an effect (never the render
@@ -273,6 +312,8 @@ export function EnhanceButton(props: EnhanceButtonProps): ReactNode {
             onApply={apply}
             onCancel={() => ui.closePanel()}
             onRetry={owned.phase === 'error' ? start : undefined}
+            onConfirm={(restate) => { void restate; rewrite(owned.restate) }}
+            onSkipConfirm={() => rewrite(undefined)}
           />,
           document.body,
         )

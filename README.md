@@ -27,6 +27,8 @@ or undo back to the original draft.
   "configured provider/model → current session model → host default model", so no API key of
   your own is required.
 - Streaming output, optional conversation context, concurrency and rate limits.
+- Two-stage flow (on by default): the plugin first restates what the draft really asks for —
+  goal, acceptance criteria and its assumptions — and only rewrites after you confirm (or skip).
 
 ## Install (local `link:`)
 
@@ -62,13 +64,15 @@ node $pnpm test               # vitest
 Stored under the plugin id `prompt-refine` (a different id means old settings are not read).
 Fields: `enabled`, `provider`, `model`, `temperature` (0.3), `reasoningEffort` (`off`),
 `maxOutputTokens` (8192), `maxInputChars` (12000), `timeoutMs` (60000), `systemPrompt`,
-`strategyMode` (`replace-default` | `extend-default`), `shortcut` (`ctrl+alt+r`),
+`strategyMode` (`replace-default` | `extend-default`), `templateVersion` (`v2` default, `v1` legacy),
+`shortcut` (`ctrl+alt+r`), `confirmBeforeRewrite` (true),
 `maxConcurrent` (2), `rateLimitPerMinute` (10), `streaming`, `contextAware`,
 `contextMaxMessages` (8), `contextMaxChars` (4000).
 
 ## Routes
 
-- `POST /prompt-refine/enhance`
+- `POST /prompt-refine/enhance` — `{ sessionId?, text, stage?: 'restate', confirmed? }`;
+  `stage: 'restate'` answers `{ ok, stage: 'restate', restate: { goal, acceptance, assumptions } }`.
 - `POST /prompt-refine/enhance-stream`
 
 ## Upstream sync

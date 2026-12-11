@@ -14,12 +14,38 @@ import { createSseWriter } from './sse'
 import { checkInputText } from './shared/validate'
 import { type Config } from './config'
 import { toEnhanceError } from './enhancer'
-import { runEnhance, sessionRouteOf } from './orchestrate'
+import { runEnhance, runRestate, sessionRouteOf } from './orchestrate'
+import type { ConfirmedUnderstanding, EnhanceStage } from './shared/protocol'
 import { isTrustedRequest } from './loopback'
 import { readBoundedJson, writeJson, endResponse } from './http'
 
 /** Envelope slack over the UTF-8 text cap: JSON quoting can inflate ~2-6x in the worst case. */
 const bodyCapOf = (maxInputChars: number): number => maxInputChars * 6 + 4096
+
+/**
+ * Narrow the user-confirmed restate summary carried by a rewrite request.
+ * Anything malformed is dropped (the rewrite then runs unconfirmed) instead
+ * of failing the call: the confirmation is an optimization, not a
+ * requirement.
+ * @param value - the untrusted `confirmed` field.
+ * @returns the sanitized summary, or undefined.
+ */
+function readConfirmed(value: unknown): ConfirmedUnderstanding | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  const record = value as { goal?: unknown; acceptance?: unknown; assumptions?: unknown }
+  if (typeof record.goal !== 'string' || typeof record.acceptance !== 'string') return undefined
+  const goal = record.goal.trim()
+  const acceptance = record.acceptance.trim()
+  if (goal === '' || acceptance === '') return undefined
+  const assumptions = Array.isArray(record.assumptions)
+    ? record.assumptions
+      .filter((item: unknown): item is string => typeof item === 'string')
+      .map((item: string) => item.trim())
+      .filter((item: string) => item !== '')
+      .slice(0, 5)
+    : []
+  return { goal, acceptance, assumptions }
+}
 
 /**
  * Consecutive FAILED calls that trip the cool-down, and how long it lasts.
@@ -119,12 +145,18 @@ async function serveEnhance(ctx: Context, readConfig: () => Config, gate: Admiss
     })
     return
   }
-  const record = body as { sessionId?: unknown; text?: unknown } | null
+  const record = body as { sessionId?: unknown; text?: unknown; stage?: unknown; confirmed?: unknown } | null
   if (record === null || typeof record !== 'object' || typeof record.text !== 'string') {
     writeJson(res, 422, { ok: false, error: { code: 'rejected', message: '请求体必须是 { sessionId?, text } JSON。' } })
     return
   }
   const sessionId = typeof record.sessionId === 'string' && record.sessionId !== '' ? record.sessionId : undefined
+  const stage: EnhanceStage = record.stage === 'restate' ? 'restate' : 'rewrite'
+  if (stage === 'restate' && !config.confirmBeforeRewrite) {
+    writeJson(res, 403, { ok: false, error: { code: 'rejected', message: '「先复述再改写」已在设置中关闭。' } })
+    return
+  }
+  const confirmed = stage === 'rewrite' ? readConfirmed(record.confirmed) : undefined
   const check = checkInputText(record.text, config.maxInputChars)
   if (!check.ok) {
     // The over-length case carries structured counts so the client renders
@@ -201,12 +233,23 @@ async function serveEnhance(ctx: Context, readConfig: () => Config, gate: Admiss
   }
   res.on('close', onConnectionClosed)
   try {
-    const runOptions = {
+    const routeOptions = {
       text: record.text,
       sessionRoute: sessionRouteOf(ctx, sessionId),
       signal: callerAbort.signal,
       ...sessionId !== undefined ? { sessionId } : {},
     }
+    if (stage === 'restate') {
+      // One model call, JSON answer: the panel shows the summary and asks the
+      // user to confirm before the rewrite runs. Counted like any accepted
+      // call (it does spend a model call), hence the same success bookkeeping.
+      const restate = await runRestate(ctx, config, routeOptions)
+      writeJson(res, 200, { ok: true, stage: 'restate', restate })
+      stamps.push(Date.now())
+      gate.failures = 0
+      return
+    }
+    const runOptions = { ...routeOptions, ...confirmed !== undefined ? { confirmed } : {} }
     if (stream) {
       // The stream already opens before the model call, so the client sees
       // the first token instead of waiting for the whole rewrite. Frames go

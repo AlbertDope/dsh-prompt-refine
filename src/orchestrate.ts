@@ -9,10 +9,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { randomUUID } from 'node:crypto'
 import { effectiveSystemPrompt, type Config } from './config'
-import { DEFAULT_SYSTEM_PROMPT, withContextRules } from './prompts'
+import { CONTEXT_SYSTEM_ADDITION, RESTATE_SYSTEM_PROMPT, builtinSystemPrompt, withConfirmedRules, withContextRules } from './prompts'
 import { buildConversationContext } from './context'
 import { EnhanceFailure, enhanceText, resolveRoute, toEnhanceError, type RoutePair } from './enhancer'
-import type { EnhanceResult } from './shared/protocol'
+import type { ConfirmedUnderstanding, EnhanceResult, RestateResult } from './shared/protocol'
 import { countText } from './shared/validate'
 
 /** Structural face of one logged request header (brand types stay off the wire path). */
@@ -213,6 +213,8 @@ export interface RunEnhanceOptions {
   sessionId?: string
   /** Pre-built context snippet; when absent it is derived from the session. */
   context?: string
+  /** The confirmed restate summary, when the call follows a confirm step. */
+  confirmed?: ConfirmedUnderstanding
   /** Receives each text delta for incremental display (display only; may be async). */
   onDelta?: (delta: string) => void | Promise<void>
 }
@@ -245,11 +247,15 @@ export async function runEnhance(ctx: Context, config: Config, options: RunEnhan
     const context = options.context !== undefined
       ? options.context
       : conversationContextOf(ctx, options.sessionId, config, options.text)
+    // The context / confirmed rules ride along ONLY when the call actually
+    // carries that material, so a plain call keeps byte-identical
+    // instructions across versions.
+    let builtin = builtinSystemPrompt(config.templateVersion)
+    if (context !== undefined) builtin = withContextRules(builtin)
+    if (options.confirmed !== undefined) builtin = withConfirmedRules(builtin)
     const result = await enhanceText(llm, {
       route,
-      // The context rules ride along ONLY when there is context to reason
-      // about, so a context-free call keeps byte-identical instructions.
-      system: effectiveSystemPrompt(config, context === undefined ? DEFAULT_SYSTEM_PROMPT : withContextRules(DEFAULT_SYSTEM_PROMPT)),
+      system: effectiveSystemPrompt(config, builtin),
       text: options.text,
       temperature: config.temperature,
       reasoningEffort: config.reasoningEffort,
@@ -257,6 +263,7 @@ export async function runEnhance(ctx: Context, config: Config, options: RunEnhan
       timeoutMs: config.timeoutMs,
       signal: options.signal,
       ...(context !== undefined ? { context } : {}),
+      ...(options.confirmed !== undefined ? { confirmed: options.confirmed } : {}),
       ...(options.onDelta !== undefined ? { onDelta: options.onDelta } : {}),
       ...(options.sessionId !== undefined ? { sessionId: options.sessionId } : {}),
     })
@@ -267,4 +274,105 @@ export async function runEnhance(ctx: Context, config: Config, options: RunEnhan
     console.info(`[prompt-refine] ${requestId} in=${countText(options.text)} error=${wire.code} ${Date.now() - started}ms`)
     throw error
   }
+}
+
+/** One restate request: the same routing inputs, none of the rewrite extras. */
+export interface RunRestateOptions {
+  /** The raw draft to restate (already validated by the caller). */
+  text: string
+  /** The session's logged request route, when known. */
+  sessionRoute?: RoutePair
+  /** Caller cancellation (HTTP disconnect). */
+  signal?: AbortSignal
+  /** Session identity stamped onto the request for adapter routing. */
+  sessionId?: string
+  /** Pre-built context snippet; when absent it is derived from the session. */
+  context?: string
+}
+
+/**
+ * Run the optional restate step: one model call that answers "what does this
+ * draft ask for, how is a correct result recognized, and what must the
+ * rewrite assume", for the user to confirm before the rewrite runs.
+ * @returns the parsed summary.
+ * @throws an error whose `detail` carries the wire error (same taxonomy as
+ *   {@link runEnhance}); an unparseable answer is `upstream` with reason
+ *   `restate`.
+ */
+export async function runRestate(ctx: Context, config: Config, options: RunRestateOptions): Promise<RestateResult> {
+  const requestId = randomUUID().slice(0, 8)
+  const started = Date.now()
+  try {
+    const route = resolveRoute(config, options.sessionRoute, defaultRouteOf(ctx))
+    if (route === undefined) {
+      throw new EnhanceFailure({ code: 'unconfigured' })
+    }
+    const llm = ctx.get('llm')
+    if (llm === undefined) {
+      throw new EnhanceFailure({ code: 'internal' })
+    }
+    const context = options.context !== undefined
+      ? options.context
+      : conversationContextOf(ctx, options.sessionId, config, options.text)
+    const system = context === undefined
+      ? RESTATE_SYSTEM_PROMPT
+      : `${RESTATE_SYSTEM_PROMPT}\n${CONTEXT_SYSTEM_ADDITION}`
+    const result = await enhanceText(llm, {
+      route,
+      system,
+      text: options.text,
+      temperature: config.temperature,
+      reasoningEffort: config.reasoningEffort,
+      maxTokens: Math.min(config.maxOutputTokens, 2048),
+      timeoutMs: config.timeoutMs,
+      signal: options.signal,
+      ...(context !== undefined ? { context } : {}),
+      ...(options.sessionId !== undefined ? { sessionId: options.sessionId } : {}),
+    })
+    const restate = parseRestateJson(result.text)
+    console.info(`[prompt-refine] ${requestId} restate in=${countText(options.text)} ${result.elapsedMs}ms ok`)
+    return restate
+  } catch (error) {
+    const wire = toEnhanceError(error)
+    console.info(`[prompt-refine] ${requestId} restate in=${countText(options.text)} error=${wire.code} ${Date.now() - started}ms`)
+    throw error
+  }
+}
+
+/**
+ * Parse the restate answer into the wire shape. The model is asked for strict
+ * JSON; a bare object is accepted too, and anything else is a displayable
+ * upstream failure (never a silent empty summary).
+ * @param text - the normalized model output.
+ * @returns the validated summary.
+ */
+export function parseRestateJson(text: string): RestateResult {
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  if (start === -1 || end <= start) {
+    throw new EnhanceFailure({ code: 'upstream', params: { reason: 'restate' } })
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text.slice(start, end + 1))
+  } catch {
+    throw new EnhanceFailure({ code: 'upstream', params: { reason: 'restate' } })
+  }
+  const record = parsed as { goal?: unknown; acceptance?: unknown; assumptions?: unknown } | null
+  if (record === null || typeof record !== 'object' || typeof record.goal !== 'string' || typeof record.acceptance !== 'string') {
+    throw new EnhanceFailure({ code: 'upstream', params: { reason: 'restate' } })
+  }
+  const goal = record.goal.trim()
+  const acceptance = record.acceptance.trim()
+  if (goal === '' || acceptance === '') {
+    throw new EnhanceFailure({ code: 'upstream', params: { reason: 'restate' } })
+  }
+  const assumptions = Array.isArray(record.assumptions)
+    ? record.assumptions
+      .filter((item: unknown): item is string => typeof item === 'string')
+      .map((item: string) => item.trim())
+      .filter((item: string) => item !== '')
+      .slice(0, 5)
+    : []
+  return { goal, acceptance, assumptions }
 }

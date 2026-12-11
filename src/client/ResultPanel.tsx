@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import type { EnhanceError } from '../shared/protocol'
+import type { EnhanceError, RestateResult } from '../shared/protocol'
 import type { PromptRefineKey } from './locales'
 import type { PanelState } from './ui-state'
 
@@ -22,6 +22,10 @@ export interface ResultPanelProps {
   onCancel: () => void
   /** Retry after a retryable error; undefined in non-error phases. */
   onRetry?: () => void
+  /** Confirm the restate summary and run the rewrite with it. */
+  onConfirm?: (restate: RestateResult) => void
+  /** Skip confirmation and run the rewrite with no confirmed summary. */
+  onSkipConfirm?: () => void
 }
 
 /** Whether one error phase is worth retrying (model/transport failures). */
@@ -50,6 +54,7 @@ export const UPSTREAM_ERROR_KEYS: Record<string, PromptRefineKey> = {
   'context-window': 'error.upstream.contextWindow',
   'tool-call': 'error.upstream.toolCall',
   'max-tokens': 'error.upstream.maxTokens',
+  restate: 'error.upstream.restate',
 }
 
 /**
@@ -106,7 +111,7 @@ function fallbackCopy(text: string): boolean {
 
 /** One enhancement preview overlay. */
 export function ResultPanel(props: ResultPanelProps): ReactNode {
-  const { state, t, onApply, onCancel, onRetry } = props
+  const { state, t, onApply, onCancel, onRetry, onConfirm, onSkipConfirm } = props
   const [copied, setCopied] = useState<'idle' | 'ok' | 'failed'>('idle')
   const panelRef = useRef<HTMLElement | null>(null)
 
@@ -228,6 +233,30 @@ export function ResultPanel(props: ResultPanelProps): ReactNode {
             )}
           </div>
         )}
+        {state.phase === 'confirm' && state.restate !== undefined && (
+          <div className="dsh-pe-confirm">
+            <div className="dsh-pe-confirm-title">🔎 {t('confirm.title')}</div>
+            <div className="dsh-pe-confirm-row">
+              <span className="dsh-pe-confirm-k">{t('confirm.goal')}</span>
+              <span className="dsh-pe-confirm-v">{state.restate.goal}</span>
+            </div>
+            <div className="dsh-pe-confirm-row">
+              <span className="dsh-pe-confirm-k">{t('confirm.acceptance')}</span>
+              <span className="dsh-pe-confirm-v">{state.restate.acceptance}</span>
+            </div>
+            <div className="dsh-pe-confirm-row">
+              <span className="dsh-pe-confirm-k">{t('confirm.assumptions')}</span>
+              {state.restate.assumptions.length === 0 ? (
+                <span className="dsh-pe-confirm-v dsh-pe-muted">{t('confirm.none')}</span>
+              ) : (
+                <ul className="dsh-pe-confirm-list">
+                  {state.restate.assumptions.map((item, index) => <li key={index}>{item}</li>)}
+                </ul>
+              )}
+            </div>
+            <div className="dsh-pe-hint">{t('confirm.hint')}</div>
+          </div>
+        )}
         {state.phase === 'error' && state.error !== undefined && (
           <div className="dsh-pe-error">
             {state.error.localized !== undefined ? (
@@ -271,7 +300,15 @@ export function ResultPanel(props: ResultPanelProps): ReactNode {
               <button type="button" className="dsh-pe-btn-action primary" onClick={onApply}>{t('panel.apply')}</button>
             </>
           )}
-          {state.phase !== 'result' && (
+          {state.phase === 'confirm' && (
+            <>
+              <button type="button" className="dsh-pe-btn-action plain" onClick={onSkipConfirm}>{t('confirm.skip')}</button>
+              <button type="button" className="dsh-pe-btn-action primary" onClick={() => { if (state.restate !== undefined && onConfirm !== undefined) onConfirm(state.restate) }}>
+                {t('confirm.accept')}
+              </button>
+            </>
+          )}
+          {state.phase !== 'result' && state.phase !== 'confirm' && (
             <button type="button" className="dsh-pe-btn-action plain" onClick={onCancel}>
               {state.phase === 'loading' ? t('panel.cancel') : t('panel.close')}
             </button>

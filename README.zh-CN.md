@@ -16,6 +16,7 @@ DeepSeek Harness **Web GUI** 的输入框提示词增强插件：把一个潦草
 - 一键填充回输入框、复制、撤销（撤销条恢复原文）。
 - 改写走**宿主 LLM 服务**：模型路由顺序为「设置页指定的模型对 → 当前会话模型 → 宿主默认模型」，不需要自备 API key。
 - 支持流式输出、可选的会话上下文感知（读取最近 N 条消息）、频率与并发限制。
+- 两阶段流程（默认开）：先复述草稿真正要什么（这件事、做到什么算成功、我做的假设），确认或跳过后才改写。
 
 ## 安装（本地 link 方式）
 
@@ -61,7 +62,9 @@ node $pnpm test               # vitest
 | `timeoutMs` | `60000` | 单次请求超时 |
 | `systemPrompt` | 空 | 覆盖内置系统提示词 |
 | `strategyMode` | `replace-default` | `replace-default` 或 `extend-default` |
+| `templateVersion` | `v2` | `v2`（新模板，默认）或 `v1`（旧版模板） |
 | `shortcut` | `ctrl+alt+r` | 触发快捷键 |
+| `confirmBeforeRewrite` | `true` | 改写前先复述意图并等用户确认 |
 | `maxConcurrent` | `2` | 并发上限 |
 | `rateLimitPerMinute` | `10` | 每分钟请求上限 |
 | `streaming` | `true` | 流式输出 |
@@ -71,7 +74,7 @@ node $pnpm test               # vitest
 
 ## 路由
 
-- `POST /prompt-refine/enhance`
+- `POST /prompt-refine/enhance`：`{ sessionId?, text, stage?: 'restate', confirmed? }`；带 `stage: 'restate'` 时返回 `{ ok, stage: 'restate', restate: { goal, acceptance, assumptions } }`
 - `POST /prompt-refine/enhance-stream`
 
 ## 与上游同步

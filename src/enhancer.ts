@@ -10,7 +10,7 @@ import { BlockAssembler, createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, FinishReason, StreamChunk } from '@deepseek-ai/dsh-llm'
 import type { EnhanceError, EnhanceResult } from './shared/protocol'
 import { normalizeOutput } from './shared/normalize'
-import { frameUserPrompt } from './prompts'
+import { frameUserPrompt, type ConfirmedUnderstanding } from './prompts'
 import type { ReasoningEffortChoice } from './config'
 
 /**
@@ -94,6 +94,11 @@ export interface EnhanceCallOptions {
   /** The framed conversation-context snippet, when the call carries one. */
   context?: string
   /**
+   * The restate summary the user confirmed, when the call follows a confirm
+   * step. Framed into the user message as an approved reading of the draft.
+   */
+  confirmed?: ConfirmedUnderstanding
+  /**
    * Receives each text delta as the model produces it (display only). May be
    * async — the streaming route's sink awaits socket backpressure. A throw, or
    * a rejected promise, is swallowed: a broken display path must never fail
@@ -137,7 +142,7 @@ export async function enhanceText(llm: LlmStreamFace, options: EnhanceCallOption
     signal.throwIfAborted()
     const messages = [
       createUserMessage({
-        content: [{ type: 'text', text: frameUserPrompt(options.text, options.context) }],
+        content: [{ type: 'text', text: frameUserPrompt(options.text, options.context, options.confirmed) }],
         source: { kind: 'prompt-refine' },
       }),
     ]
@@ -322,6 +327,7 @@ export type UpstreamReason =
   | 'context-window'
   | 'tool-call'
   | 'max-tokens'
+  | 'restate'
 
 /** Known provider failure codes with a dedicated fix hint; others stay generic. */
 const REASON_CODES: Record<string, UpstreamReason> = {
@@ -354,6 +360,7 @@ const REASON_HINTS: Record<UpstreamReason, string> = {
   'context-window': '输入超出模型上下文窗口，请精简原文或更换模型。',
   'tool-call': '模型请求了工具调用，提示词增强只需要纯文本；请更换模型后重试。',
   'max-tokens': '重写结果达到输出上限（maxOutputTokens），请在设置中调大上限或精简原文后重试。',
+  restate: '模型返回的复述内容不是有效的 JSON，无法确认理解；请重试或关闭「先复述再改写」。',
 }
 
 /**

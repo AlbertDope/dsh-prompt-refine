@@ -25,6 +25,7 @@ const WIRE_REASONS = [
   'rate-limit',
   'quota',
   'empty',
+  'restate',
   'context-window',
   'tool-call',
   'max-tokens',
