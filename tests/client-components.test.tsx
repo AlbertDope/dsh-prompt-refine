@@ -451,7 +451,7 @@ describe('确认阶段（先复述再改写）', () => {
 
     fireEvent.click(enhanceButton())
     expect(await screen.findByText(new RegExp(zh['confirm.title']))).toBeTruthy()
-    expect(screen.getByText('把周报写清楚')).toBeTruthy()
+    expect((screen.getByLabelText(zh['confirm.goal']) as HTMLInputElement).value).toBe('把周报写清楚')
     expect(requestEnhance).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: zh['confirm.accept'] }))
@@ -460,5 +460,39 @@ describe('确认阶段（先复述再改写）', () => {
       { sessionId: 's9', text: '旧原文', confirmed: restate },
       expect.anything(),
     )
+  })
+
+  it('确认页可编辑，改写按编辑后的副本下发', async () => {
+    setClientSettings({ ...DEFAULT_CLIENT_SETTINGS, streaming: false, confirmBeforeRewrite: true })
+    renderComposer(makeFakeInput({ draft: '旧原文' }), { setDraft: vi.fn() } as never, 's10')
+    const restate = { goal: '原目标', acceptance: '原标准', assumptions: ['假设一'] }
+    vi.mocked(requestRestate).mockResolvedValue(restate)
+    vi.mocked(requestEnhance).mockResolvedValue({ text: '增强文本', provider: 'p', model: 'm', elapsedMs: 5 })
+
+    fireEvent.click(enhanceButton())
+    fireEvent.change(await screen.findByLabelText(zh['confirm.goal']), { target: { value: '改后的目标' } })
+    fireEvent.change(screen.getByLabelText(zh['confirm.acceptance']), { target: { value: '改后的标准' } })
+    fireEvent.click(screen.getByRole('button', { name: zh['confirm.addRow'] }))
+    const assumptionInputs = screen.getAllByLabelText(zh['confirm.assumptions']) as HTMLInputElement[]
+    fireEvent.change(assumptionInputs[assumptionInputs.length - 1], { target: { value: '新假设' } })
+
+    fireEvent.click(screen.getByRole('button', { name: zh['confirm.accept'] }))
+    expect(await screen.findByText('增强文本')).toBeTruthy()
+    expect(requestEnhance).toHaveBeenCalledWith(
+      { sessionId: 's10', text: '旧原文', confirmed: { goal: '改后的目标', acceptance: '改后的标准', assumptions: ['假设一', '新假设'] } },
+      expect.anything(),
+    )
+  })
+
+  it('复述失败时自动降级为直接改写，并给一行提示', async () => {
+    setClientSettings({ ...DEFAULT_CLIENT_SETTINGS, streaming: false, confirmBeforeRewrite: true })
+    renderComposer(makeFakeInput({ draft: '旧原文' }), { setDraft: vi.fn() } as never, 's11')
+    vi.mocked(requestRestate).mockRejectedValue(new Error('restate boom'))
+    vi.mocked(requestEnhance).mockResolvedValue({ text: '增强文本', provider: 'p', model: 'm', elapsedMs: 5 })
+
+    fireEvent.click(enhanceButton())
+    expect(await screen.findByText('增强文本')).toBeTruthy()
+    expect(requestEnhance).toHaveBeenCalledWith({ sessionId: 's11', text: '旧原文' }, expect.anything())
+    expect(screen.getByText(new RegExp(zh['notice.restateFailed']))).toBeTruthy()
   })
 })

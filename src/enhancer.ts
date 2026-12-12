@@ -91,6 +91,11 @@ export interface EnhanceCallOptions {
   signal?: AbortSignal
   /** Session identity stamped onto the request for adapter routing. */
   sessionId?: string
+  /**
+   * Check the v2 default template contract: a result without a 目标/Goal and a
+   * 验收标准/Acceptance block is flagged instead of silently accepted.
+   */
+  checkBlocks?: boolean
   /** The framed conversation-context snippet, when the call carries one. */
   context?: string
   /**
@@ -115,6 +120,26 @@ export interface EnhanceCallOptions {
  * @throws EnhanceFailure with a displayable message; the caller's draft is
  *   never touched by this module.
  */
+/**
+ * Whether one labelled block (`目标:` / `Goal:`) appears as a line label.
+ *
+ * Matched line-wise and case-insensitively: prose that merely mentions the
+ * word ("目标不清楚") must not satisfy the contract, and a model may prefix the
+ * label with markdown decoration (`## `, `**`, `> `).
+ * @param text - the normalized model output.
+ * @param zh - the Chinese label.
+ * @param en - the English label.
+ * @returns true when at least one line starts with either label.
+ */
+function hasLabel(text: string, zh: string, en: string): boolean {
+  const zhLine = new RegExp(`^(?:#{1,6}\\s*)?(?:\\*\\*)?${zh}(?=[\\s:：]|$)`)
+  const enLine = new RegExp(`^(?:#{1,6}\\s*)?(?:\\*\\*)?${en}(?=[\\s:：]|$)`, 'i')
+  return text.split('\n').some((line) => {
+    const trimmed = line.trim().replace(/^>\s*/, '')
+    return zhLine.test(trimmed) || enLine.test(trimmed)
+  })
+}
+
 export async function enhanceText(llm: LlmStreamFace, options: EnhanceCallOptions): Promise<EnhanceResult> {
   const started = Date.now()
   const controller = new AbortController()
@@ -279,7 +304,8 @@ export async function enhanceText(llm: LlmStreamFace, options: EnhanceCallOption
     if (text === '') {
       fail({ code: 'upstream', params: { reason: 'empty' } })
     }
-    return { text, provider: options.route.provider, model: options.route.model, elapsedMs: Date.now() - started }
+    const missingBlocks = options.checkBlocks === true && (!hasLabel(text, '目标', 'Goal') || !hasLabel(text, '验收标准', 'Acceptance criteria'))
+    return { text, provider: options.route.provider, model: options.route.model, elapsedMs: Date.now() - started, ...(missingBlocks ? { missingBlocks: true } : {}) }
   } catch (error) {
     if (error instanceof EnhanceFailure) throw error
     if (timedOut) {

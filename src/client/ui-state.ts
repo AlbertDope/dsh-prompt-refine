@@ -33,6 +33,11 @@ export interface PanelState {
   /** The composer draft changed after the request started — the result is based on the old text. */
   readonly stale?: boolean
   /**
+   * A non-fatal note shown on the result (restate fell back to a direct
+   * rewrite, or the v2 contract missed a required block). Already localized.
+   */
+  readonly notice?: string
+  /**
    * Text already streamed from the model, shown while the call is still in
    * flight. Display-only: the result phase replaces it with the normalized
    * full body, which is what the user actually applies.
@@ -174,15 +179,18 @@ export function openLoading(state: Omit<PanelState, 'phase' | 'result' | 'error'
  * replaced panel is aborted first.
  */
 export function openConfirm(state: { sessionId: string; original: string; prefix?: string; restate: RestateResult }): void {
+  // The restate call settles asynchronously: a panel closed (or replaced by a
+  // newer request) while it was in flight must not be reopened by the late reply.
+  if (panelState === undefined || panelState.sessionId !== state.sessionId || panelState.phase !== 'loading') return
   abortOf(panelState)
   panelState = { ...state, phase: 'confirm' }
   notify()
 }
 
 /** Settle the open panel with a result. Ignored when the panel moved on. */
-export function settleResult(sessionId: string, result: EnhanceResult): void {
+export function settleResult(sessionId: string, result: EnhanceResult, notice?: string): void {
   if (panelState?.sessionId !== sessionId || panelState.phase !== 'loading') return
-  panelState = { sessionId, phase: 'result', original: panelState.original, ...(panelState.prefix === undefined ? {} : { prefix: panelState.prefix }), result }
+  panelState = { sessionId, phase: 'result', original: panelState.original, ...(panelState.prefix === undefined ? {} : { prefix: panelState.prefix }), result, ...(notice === undefined ? {} : { notice }) }
   notify()
 }
 
@@ -222,7 +230,7 @@ export function openError(sessionId: string, original: string, error: EnhanceErr
  * on the old text. Ignored for any other phase or session.
  */
 export function setStale(sessionId: string, stale: boolean): void {
-  if (panelState?.sessionId !== sessionId || panelState.phase !== 'result' || panelState.stale === stale) return
+  if (panelState?.sessionId !== sessionId || (panelState.phase !== 'result' && panelState.phase !== 'confirm') || panelState.stale === stale) return
   panelState = { ...panelState, stale }
   notify()
 }

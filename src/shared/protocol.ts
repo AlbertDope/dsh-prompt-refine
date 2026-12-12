@@ -86,6 +86,8 @@ export interface EnhanceResult {
   model: string
   /** Wall-clock duration of the model call in milliseconds. */
   elapsedMs: number
+  /** The v2 default template emitted neither a goal nor an acceptance block. */
+  missingBlocks?: boolean
 }
 
 /**

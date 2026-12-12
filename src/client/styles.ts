@@ -173,6 +173,11 @@ export const CSS = `
 .dsh-pe-confirm .dsh-pe-confirm-list { margin: 0; padding-left: 18px; line-height: 1.6; }
 .dsh-pe-confirm .dsh-pe-muted { opacity: 0.5; }
 .dsh-pe-confirm .dsh-pe-hint { font-size: 11px; opacity: 0.55; }
+.dsh-pe-confirm .dsh-pe-confirm-input { flex: 1 1 auto; width: 100%; box-sizing: border-box; padding: 4px 6px; border-radius: 6px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: transparent; color: inherit; font: inherit; line-height: 1.5; }
+.dsh-pe-confirm .dsh-pe-confirm-textarea { resize: vertical; min-height: 64px; }
+.dsh-pe-assume { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; }
+.dsh-pe-assume-row { display: flex; gap: 6px; align-items: center; }
+.dsh-pe-notice { font-size: 12px; opacity: 0.8; padding: 2px 0; }
 
 .dsh-pe-btn {
   display: inline-flex;

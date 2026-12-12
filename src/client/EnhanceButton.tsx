@@ -131,7 +131,7 @@ export function EnhanceButton(props: EnhanceButtonProps): ReactNode {
   const otherBusy = anyBusy && !busy
 
   /** Run the rewrite of the pending draft, optionally carrying the confirmed summary. */
-  const rewrite = useCallback((confirmed: ConfirmedUnderstanding | undefined): void => {
+  const rewrite = useCallback((confirmed: ConfirmedUnderstanding | undefined, notice?: string): void => {
     const pending = pendingRef.current
     if (pending === null) return
     // A panel owned by ANOTHER session must not be replaced from here; an
@@ -145,7 +145,7 @@ export function EnhanceButton(props: EnhanceButtonProps): ReactNode {
       ...(pending.prefix === '' ? {} : { prefix: pending.prefix }),
       abort: () => controller.abort(),
     })
-    const settle = (result: Parameters<typeof ui.settleResult>[1]): void => ui.settleResult(uiKey, result)
+    const settle = (result: Parameters<typeof ui.settleResult>[1]): void => ui.settleResult(uiKey, result, notice)
     const fail = (error: unknown): void => ui.settleError(uiKey, toDetail(error))
     const body = { sessionId: wireId, text: pending.body, ...(confirmed === undefined ? {} : { confirmed }) }
     // Progressive display when enabled: the panel fills in as the model
@@ -229,7 +229,10 @@ export function EnhanceButton(props: EnhanceButtonProps): ReactNode {
         (restate: RestateResult): void => {
           ui.openConfirm({ sessionId: uiKey, original: draft, ...(prefix === '' ? {} : { prefix }), restate })
         },
-        (error: unknown): void => ui.settleError(uiKey, toDetail(error)),
+        // Restate is an alignment aid, not a gate: falling back to a direct
+        // rewrite beats trapping the user in a panel whose retry re-sends the
+        // same failing restate call.
+        (): void => rewrite(undefined, t('notice.restateFailed')),
       )
       return
     }
@@ -255,7 +258,7 @@ export function EnhanceButton(props: EnhanceButtonProps): ReactNode {
   // panel's stale marker so the user knows the result is based on the
   // pre-enhance text.
   useEffect(() => {
-    if (panel !== undefined && panel.sessionId === uiKey && panel.phase === 'result') {
+    if (panel !== undefined && panel.sessionId === uiKey && (panel.phase === 'result' || panel.phase === 'confirm')) {
       ui.setStale(uiKey, draft !== panel.original)
     }
   }, [draft, panel, uiKey])
@@ -312,7 +315,8 @@ export function EnhanceButton(props: EnhanceButtonProps): ReactNode {
             onApply={apply}
             onCancel={() => ui.closePanel()}
             onRetry={owned.phase === 'error' ? start : undefined}
-            onConfirm={(restate) => { void restate; rewrite(owned.restate) }}
+            onRetryDirect={owned.phase === 'error' ? () => rewrite(undefined) : undefined}
+            onConfirm={(restate: RestateResult) => rewrite(restate)}
             onSkipConfirm={() => rewrite(undefined)}
           />,
           document.body,

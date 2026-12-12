@@ -256,6 +256,7 @@ export async function runEnhance(ctx: Context, config: Config, options: RunEnhan
     const result = await enhanceText(llm, {
       route,
       system: effectiveSystemPrompt(config, builtin),
+      checkBlocks: config.templateVersion === 'v2' && config.systemPrompt.trim() === '',
       text: options.text,
       temperature: config.temperature,
       reasoningEffort: config.reasoningEffort,

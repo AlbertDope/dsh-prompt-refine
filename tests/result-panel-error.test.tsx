@@ -115,4 +115,26 @@ describe('locale parity for the upstream keys', () => {
     expect(upstream.sort()).toEqual(Object.keys(en).filter((key) => key.startsWith('error.upstream.')).sort())
     expect(upstream.length).toBe(REASON_EXPECTATIONS.length)
   })
+
+  it('结果缺块时显示提醒（不阻断回填）', () => {
+    const state: PanelState = {
+      sessionId: 's2',
+      phase: 'result',
+      original: '旧原文',
+      result: { text: '改写', provider: 'p', model: 'm', elapsedMs: 1, missingBlocks: true },
+    }
+    const view = render(<ResultPanel state={state} t={t} onApply={() => {}} onCancel={() => {}} />)
+    expect(view.getByText(new RegExp(zh['notice.missingBlocks']))).toBeTruthy()
+    expect(view.getByRole('button', { name: zh['panel.apply'] })).toBeTruthy()
+  })
+
+  it('错误态提供「直接改写」入口', () => {
+    const onRetryDirect = vi.fn()
+    const state: PanelState = { sessionId: 's3', phase: 'error', original: '旧原文', error: { code: 'internal' } }
+    const view = render(
+      <ResultPanel state={state} t={t} onApply={() => {}} onCancel={() => {}} onRetryDirect={onRetryDirect} />,
+    )
+    view.getByRole('button', { name: zh['panel.retryDirect'] }).click()
+    expect(onRetryDirect).toHaveBeenCalledTimes(1)
+  })
 })

@@ -22,6 +22,8 @@ export interface ResultPanelProps {
   onCancel: () => void
   /** Retry after a retryable error; undefined in non-error phases. */
   onRetry?: () => void
+  /** Skip the failed restate and rewrite the draft directly (error phase). */
+  onRetryDirect?: () => void
   /** Confirm the restate summary and run the rewrite with it. */
   onConfirm?: (restate: RestateResult) => void
   /** Skip confirmation and run the rewrite with no confirmed summary. */
@@ -111,9 +113,28 @@ function fallbackCopy(text: string): boolean {
 
 /** One enhancement preview overlay. */
 export function ResultPanel(props: ResultPanelProps): ReactNode {
-  const { state, t, onApply, onCancel, onRetry, onConfirm, onSkipConfirm } = props
+  const { state, t, onApply, onCancel, onRetry, onRetryDirect, onConfirm, onSkipConfirm } = props
   const [copied, setCopied] = useState<'idle' | 'ok' | 'failed'>('idle')
   const panelRef = useRef<HTMLElement | null>(null)
+  // The confirm step is the one place the user can disagree with the model
+  // BEFORE paying for the rewrite, so its fields are editable: goal,
+  // acceptance, and the assumption list (add/remove). The local copy is
+  // re-seeded whenever a different restate summary opens the panel.
+  const restate = state.phase === 'confirm' ? state.restate : undefined
+  const [goal, setGoal] = useState('')
+  const [acceptance, setAcceptance] = useState('')
+  const [assumptions, setAssumptions] = useState<string[]>([])
+  useEffect(() => {
+    if (restate === undefined) return
+    setGoal(restate.goal)
+    setAcceptance(restate.acceptance)
+    setAssumptions([...restate.assumptions])
+  }, [restate])
+  // Non-fatal notes: a restate fallback notice set by the button, or the v2
+  // contract flag stamped by the host when a required block is missing.
+  const notice = state.phase === 'result'
+    ? state.notice ?? (state.result?.missingBlocks === true ? t('notice.missingBlocks') : undefined)
+    : undefined
 
   // Keyboard handling: Escape closes (cancels) the panel — except during IME
   // composition, where Esc cancels candidate input — and Tab cycles inside
@@ -129,7 +150,7 @@ export function ResultPanel(props: ResultPanelProps): ReactNode {
       if (event.key === 'Tab') {
         const panel = panelRef.current
         if (panel === null) return
-        const focusables = panel.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])')
+        const focusables = panel.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input, textarea, [tabindex]:not([tabindex="-1"])')
         const first = focusables[0]
         const last = focusables[focusables.length - 1]
         if (first === undefined || last === undefined) return
@@ -238,23 +259,50 @@ export function ResultPanel(props: ResultPanelProps): ReactNode {
             <div className="dsh-pe-confirm-title">🔎 {t('confirm.title')}</div>
             <div className="dsh-pe-confirm-row">
               <span className="dsh-pe-confirm-k">{t('confirm.goal')}</span>
-              <span className="dsh-pe-confirm-v">{state.restate.goal}</span>
+              <input
+                className="dsh-pe-confirm-input"
+                value={goal}
+                aria-label={t('confirm.goal')}
+                onChange={(event) => setGoal(event.target.value)}
+              />
             </div>
             <div className="dsh-pe-confirm-row">
               <span className="dsh-pe-confirm-k">{t('confirm.acceptance')}</span>
-              <span className="dsh-pe-confirm-v">{state.restate.acceptance}</span>
+              <textarea
+                className="dsh-pe-confirm-input dsh-pe-confirm-textarea"
+                value={acceptance}
+                aria-label={t('confirm.acceptance')}
+                rows={3}
+                onChange={(event) => setAcceptance(event.target.value)}
+              />
             </div>
             <div className="dsh-pe-confirm-row">
               <span className="dsh-pe-confirm-k">{t('confirm.assumptions')}</span>
-              {state.restate.assumptions.length === 0 ? (
-                <span className="dsh-pe-confirm-v dsh-pe-muted">{t('confirm.none')}</span>
-              ) : (
-                <ul className="dsh-pe-confirm-list">
-                  {state.restate.assumptions.map((item, index) => <li key={index}>{item}</li>)}
-                </ul>
-              )}
+              <div className="dsh-pe-assume">
+                {assumptions.length === 0 && <span className="dsh-pe-confirm-v dsh-pe-muted">{t('confirm.none')}</span>}
+                {assumptions.map((item, index) => (
+                  <div className="dsh-pe-assume-row" key={index}>
+                    <input
+                      className="dsh-pe-confirm-input"
+                      value={item}
+                      aria-label={t('confirm.assumptions')}
+                      onChange={(event) => setAssumptions((prev) => prev.map((entry, at) => (at === index ? event.target.value : entry)))}
+                    />
+                    <button
+                      type="button"
+                      className="dsh-pe-btn-action plain"
+                      onClick={() => setAssumptions((prev) => prev.filter((_, at) => at !== index))}
+                    >
+                      {t('confirm.remove')}
+                    </button>
+                  </div>
+                ))}
+                <button type="button" className="dsh-pe-btn-action plain" onClick={() => setAssumptions((prev) => [...prev, ''])}>
+                  {t('confirm.addRow')}
+                </button>
+              </div>
             </div>
-            <div className="dsh-pe-hint">{t('confirm.hint')}</div>
+            <div className="dsh-pe-hint">{t('confirm.editedHint')}</div>
           </div>
         )}
         {state.phase === 'error' && state.error !== undefined && (
@@ -284,13 +332,19 @@ export function ResultPanel(props: ResultPanelProps): ReactNode {
             </div>
           </div>
         )}
-        {state.phase === 'result' && state.stale && (
-          <div className="dsh-pe-stale">⚠ {t('panel.stale.warn')}</div>
+        {notice !== undefined && (
+          <div className="dsh-pe-notice">ℹ {notice}</div>
+        )}
+        {(state.phase === 'result' || state.phase === 'confirm') && state.stale && (
+          <div className="dsh-pe-stale">⚠ {state.phase === 'confirm' ? t('panel.stale.confirm') : t('panel.stale.warn')}</div>
         )}
         <footer className="dsh-pe-foot">
           <span className="dsh-pe-grow" />
           {state.phase === 'error' && retryable(state.error?.code) && onRetry !== undefined && (
             <button type="button" className="dsh-pe-btn-action plain" onClick={onRetry}>{t('panel.retry')}</button>
+          )}
+          {state.phase === 'error' && onRetryDirect !== undefined && (
+            <button type="button" className="dsh-pe-btn-action plain" onClick={onRetryDirect}>{t('panel.retryDirect')}</button>
           )}
           {state.phase === 'result' && (
             <>
@@ -303,7 +357,7 @@ export function ResultPanel(props: ResultPanelProps): ReactNode {
           {state.phase === 'confirm' && (
             <>
               <button type="button" className="dsh-pe-btn-action plain" onClick={onSkipConfirm}>{t('confirm.skip')}</button>
-              <button type="button" className="dsh-pe-btn-action primary" onClick={() => { if (state.restate !== undefined && onConfirm !== undefined) onConfirm(state.restate) }}>
+              <button type="button" className="dsh-pe-btn-action primary" onClick={() => onConfirm?.({ goal, acceptance, assumptions: assumptions.map((item) => item.trim()).filter((item) => item !== '') })}>
                 {t('confirm.accept')}
               </button>
             </>
