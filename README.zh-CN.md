@@ -1,4 +1,4 @@
-﻿dsh-prompt-refine
+dsh-prompt-refine
 =================
 
 [English](./README.md) | 简体中文
@@ -6,6 +6,8 @@
 DeepSeek Harness **Web GUI** 的输入框提示词增强插件：把一个潦草的草稿改写成结构化提示词——**目标**和**验收标准**必写，角色 / 边界 / 输出格式 / 步骤按需；默认先复述它理解到的需求，你确认（且可编辑）后再改写。结果先在输入框上方**并排预览**，再决定填充回输入框、复制、或撤销恢复原文。
 
 > **来源与许可证**：本包是基于 [rongxingda/dsh-prompt-enhance](https://github.com/rongxingda/dsh-prompt-enhance) `0.3.5`（commit `a43a916`）的修改版（fork），按 Apache License 2.0 分发。上游版权归原作者所有。本分支除了改插件标识、默认值和本地构建配置，还**重写了改写模板并加了两阶段确认流程**（详见下面的「设计依据」）；本分支**不是原创软件**。完整声明见 [NOTICE](./NOTICE) 与 [LICENSE](./LICENSE)。
+
+> **非官方衍生版**：本分支独立维护，与上游仓库没有隶属关系；本仓库的问题请提到本仓库，上游 issue 只处理上游版本。
 
 ## 功能
 

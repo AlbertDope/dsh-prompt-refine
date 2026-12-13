@@ -1,4 +1,4 @@
-﻿dsh-prompt-refine
+dsh-prompt-refine
 =================
 
 [English](./README.md) | [简体中文](./README.zh-CN.md)
@@ -16,6 +16,10 @@ before/after side by side, then fill the result back into the composer, copy it,
 > this fork **rewrites the default template and adds a two-stage confirmation flow** (see
 > "Design rationale" below); it is **not** original software. See [NOTICE](./NOTICE) and
 > [LICENSE](./LICENSE).
+
+> **Unofficial fork**: this branch is maintained independently and has no affiliation with
+> [rongxingda/dsh-prompt-enhance](https://github.com/rongxingda/dsh-prompt-enhance); issues about
+> this fork belong to this repository, not the upstream tracker.
 
 ## Features
 
