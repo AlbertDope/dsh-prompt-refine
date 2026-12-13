@@ -36,7 +36,7 @@
     "@deepseek-ai/schemastery": "^3.18.5"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-llm": ">=0.1.1-rc.2",
+    "@deepseek-ai/dsh-llm": ">=0.1.1-rc.2 <0.2.0-0 || >=0.2.0-rc.1 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
@@ -71,13 +71,14 @@
     "vitest": "^3.0.0"
   },
   "files": [
-    "lib/**/*.js",
-    "lib/**/*.js.map",
+    "lib",
     "src",
     "cordis.patch.yml",
-    "docs",
     "README.md",
-    "README.zh-CN.md"
+    "README.zh-CN.md",
+    "LICENSE",
+    "NOTICE",
+    "CHANGELOG.md"
   ],
   "license": "Apache-2.0",
   "keywords": [
@@ -102,5 +103,16 @@
     "version": "0.3.5",
     "commit": "a43a916d83499f5b31440424fbe3b5f09f5475a1",
     "license": "Apache-2.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlbertDope/dsh-prompt-refine.git"
+  },
+  "homepage": "https://github.com/AlbertDope/dsh-prompt-refine#readme",
+  "bugs": {
+    "url": "https://github.com/AlbertDope/dsh-prompt-refine/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
