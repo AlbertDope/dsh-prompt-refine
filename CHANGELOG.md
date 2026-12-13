@@ -3,6 +3,11 @@
 本文件只记录本 fork（`dsh-prompt-refine`）自身的变更；上游 `dsh-prompt-enhance` 的历史见
 `docs/` 下随仓库保留的 release notes 与上游仓库。
 
+## 0.2.2 — 2026-12-13
+
+- 适配 DSH 0.3.0-rc.1：实测宿主侧该行以 active 加载（plugin row `include:prompt-refine`）。
+- `engines.dsh` 放宽为 `>=0.2.2-rc.5 <0.4.0`：0.2.1 里写的 `<0.3.0` 按 semver 预发布规则不覆盖 `0.3.0-rc.1`，正式 0.3.0 上线时会被拒载。
+
 ## 0.2.1 — 2026-12-12
 
 - 确认面板的三块内容（目标 / 验收标准 / 假设）改为可编辑，假设可增删；确认后按编辑后的副本改写。
