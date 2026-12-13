@@ -15,7 +15,17 @@ Modifications made by this fork:
   - moved the host routes from /prompt-enhance/* to /prompt-refine/*;
   - moved the settings storage key from prompt-enhance to prompt-refine;
   - changed the default shortcut from Ctrl+Alt+E to Ctrl+Alt+R;
-  - relaxed dsh.engines.dsh so newer DSH releases are not rejected;
+  - relaxed dsh.engines.dsh so newer DSH releases are not rejected
+    (currently >=0.2.2-rc.5 <0.4.0);
+  - rewrote the default rewrite template (v2): goal and acceptance criteria
+    required, the other labelled blocks only when the draft or context implies
+    them; the upstream six-section template remains selectable via the
+    templateVersion setting (v1);
+  - added a two-stage confirm flow (restate -> the user confirms or edits ->
+    rewrite), a direct-rewrite fallback when the restate step fails, and a
+    missing-block notice on results;
+  - banned vague emphasis words while allowing constraint verbs
+    (必须 / 禁止 / 不得 / must not) inside a boundary;
   - dropped the upstream npm publish pipeline, package-lock.json and CI workflows, and
     switched local development to pnpm;
   - rewrote the README files and added this NOTICE plus CHANGELOG.md.
