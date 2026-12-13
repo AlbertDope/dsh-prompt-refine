@@ -3,3 +3,8 @@ node_modules/
 .DS_Store
 Thumbs.db
 .workbuddy/
+
+# --- personal notes, never published ---
+docs/code-review-2026-12.md
+docs/v0.2-prompt-template-plan.md
+*.local.md
